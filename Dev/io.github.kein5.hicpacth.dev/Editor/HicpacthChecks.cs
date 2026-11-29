@@ -1,0 +1,599 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using nadena.dev.modular_avatar.core;
+using nadena.dev.ndmf;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Avatars.ScriptableObjects;
+using VRC.SDK3.Dynamics.Constraint.Components;
+
+namespace Hicpacth.Dev
+{
+    /// <summary>
+    /// Checks the prefab the way a user would use it: it is put on a test avatar (a humanoid made
+    /// here), the avatar is built with NDMF and Modular Avatar as for an upload, and the result is
+    /// checked: the parameters, the menu, the FX layers, where the anchors went, and what the FX
+    /// layers do when the parameters change. It also renders pictures of the badges.
+    ///
+    /// Batch: Unity -batchmode -projectPath &lt;dev project&gt; -executeMethod Hicpacth.Dev.HicpacthChecks.RunFromCommandLine -hicpacthOut &lt;folder&gt;
+    /// (without -quit: it exits by itself, with 1 when a check fails).
+    /// </summary>
+    public static class HicpacthChecks
+    {
+        private static readonly List<string> Lines = new List<string>();
+        private static int _failures;
+        private static string _outDir;
+
+        public static void RunFromCommandLine()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            var index = System.Array.IndexOf(args, "-hicpacthOut");
+            _outDir = index >= 0 && index + 1 < args.Length ? args[index + 1] : Path.GetFullPath("Logs/hicpacth-checks");
+            var code = 1;
+            try
+            {
+                code = Run(_outDir);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                Fail("exception: " + e);
+                WriteReport();
+            }
+            EditorApplication.Exit(code);
+        }
+
+        [MenuItem("Tools/ASTAROT Avatar Link (development)/Run the checks")]
+        public static void RunFromMenu() => Run(Path.GetFullPath("Logs/hicpacth-checks"));
+
+        public static int Run(string outDir)
+        {
+            _outDir = outDir;
+            Directory.CreateDirectory(outDir);
+            Lines.Clear();
+            _failures = 0;
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HicpacthBuilder.PrefabPath);
+            Check(prefab != null, "the prefab exists at " + HicpacthBuilder.PrefabPath);
+            if (prefab == null)
+            {
+                WriteReport();
+                return 1;
+            }
+            CheckPrefab(prefab);
+
+            // Two avatars: one with an upper chest at the reference size, one without an upper
+            // chest at 1.5 times the size, to see the fitting and the chest bone's fallback.
+            var built = BuildAndCheck(prefab, "Reference", 1f, withUpperChest: true);
+            BuildAndCheck(prefab, "Tall, no upper chest", 1.5f, withUpperChest: false);
+            if (built != null)
+            {
+                CheckAnimator(built);
+                RenderPictures(built);
+            }
+            WriteReport();
+            return _failures == 0 ? 0 : 1;
+        }
+
+        private static void Check(bool ok, string what)
+        {
+            Lines.Add((ok ? "PASS " : "FAIL ") + what);
+            if (!ok)
+            {
+                _failures++;
+                Debug.LogError("[Hicpacth check] FAIL " + what);
+            }
+        }
+
+        private static void Fail(string what) => Check(false, what);
+
+        private static void Note(string what) => Lines.Add("NOTE " + what);
+
+        private static void WriteReport()
+        {
+            var text = new StringBuilder();
+            text.AppendLine($"# ASTAROT Avatar Link checks: {Lines.Count(l => l.StartsWith("PASS"))} passed, {_failures} failed");
+            text.AppendLine();
+            text.AppendLine($"Unity {Application.unityVersion}, graphics {SystemInfo.graphicsDeviceType}");
+            text.AppendLine();
+            foreach (var line in Lines)
+            {
+                text.AppendLine("- " + line);
+            }
+            File.WriteAllText(Path.Combine(_outDir, "report.md"), text.ToString());
+            Debug.Log("[Hicpacth check] report\n" + text);
+        }
+
+        // ---- The prefab as shipped ----
+
+        private static void CheckPrefab(GameObject prefab)
+        {
+            var parameters = prefab.GetComponent<ModularAvatarParameters>();
+            Check(parameters != null, "the prefab's root has MA Parameters");
+            var expected = new Dictionary<string, (ParameterSyncType type, bool saved, float value)>
+            {
+                [HicpacthBuilder.Translating] = (ParameterSyncType.Bool, false, 0f),
+                [HicpacthBuilder.Speaking] = (ParameterSyncType.Bool, false, 0f),
+                [HicpacthBuilder.VoiceChanger] = (ParameterSyncType.Bool, false, 0f),
+                [HicpacthBuilder.Show] = (ParameterSyncType.Bool, true, 1f),
+                [HicpacthBuilder.Place] = (ParameterSyncType.Int, true, 0f),
+            };
+            if (parameters != null)
+            {
+                Check(parameters.parameters.Count == expected.Count, $"MA Parameters declares {expected.Count} parameters (found {parameters.parameters.Count})");
+                foreach (var p in parameters.parameters)
+                {
+                    var known = expected.TryGetValue(p.nameOrPrefix, out var e);
+                    Check(known && p.syncType == e.type && p.saved == e.saved && Mathf.Approximately(p.defaultValue, e.value) && !p.localOnly && !p.internalParameter && !p.isPrefix && string.IsNullOrEmpty(p.remapTo),
+                        $"MA Parameters: {p.nameOrPrefix} is {p.syncType}, synced, saved={p.saved}, default {p.defaultValue}, not renamed");
+                }
+            }
+            var merge = prefab.GetComponent<ModularAvatarMergeAnimator>();
+            Check(merge != null && merge.animator != null && merge.layerType == VRCAvatarDescriptor.AnimLayerType.FX && merge.pathMode == MergeAnimatorPathMode.Relative && merge.matchAvatarWriteDefaults,
+                "MA Merge Animator merges the controller into FX, relative paths, matching the avatar's write defaults");
+            var marker = prefab.GetComponent<HicpacthBadges>();
+            Check(marker != null && marker.placeAutomatically && Mathf.Approximately(marker.size, 1f) && marker.anchorHead && marker.anchorChest && marker.anchorWrist && marker.badges,
+                "the marker places the badges automatically at size 1 and knows its anchors and row");
+            var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
+            Check(renderers.Length == 3 && renderers.All(r => !r.gameObject.activeSelf), "three badge renderers, all off in the prefab");
+            Check(renderers.All(r => r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name == "Hicpacth/Badge"), "the badges use the Hicpacth/Badge shader");
+            Check(renderers.Select(r => r.sharedMaterial).Distinct().Count() == 1, "the three badges share one material");
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(HicpacthBuilder.ShaderPath);
+            var messages = ShaderUtil.GetShaderMessages(shader);
+            Check(shader != null && shader.isSupported && messages.All(m => m.severity != UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error),
+                "the shader compiles without errors on " + SystemInfo.graphicsDeviceType + (messages.Length > 0 ? ": " + string.Join("; ", messages.Select(m => m.message)) : ""));
+            Check(shader != null && TagOf(shader, "VRCFallback") == "UnlitTransparent", "the shader names its VRChat fallback (UnlitTransparent)");
+        }
+
+        private static string TagOf(Shader shader, string tag)
+        {
+            var material = new Material(shader);
+            try
+            {
+                return material.GetTag(tag, false, "");
+            }
+            finally
+            {
+                Object.DestroyImmediate(material);
+            }
+        }
+
+        // ---- A test avatar ----
+
+        private static readonly (HumanBodyBones bone, HumanBodyBones parent, Vector3 position)[] Skeleton =
+        {
+            (HumanBodyBones.Hips, HumanBodyBones.LastBone, new Vector3(0f, 0.78f, 0f)),
+            (HumanBodyBones.Spine, HumanBodyBones.Hips, new Vector3(0f, 0.88f, 0f)),
+            (HumanBodyBones.Chest, HumanBodyBones.Spine, new Vector3(0f, 0.99f, 0f)),
+            (HumanBodyBones.UpperChest, HumanBodyBones.Chest, new Vector3(0f, 1.08f, 0f)),
+            (HumanBodyBones.Neck, HumanBodyBones.UpperChest, new Vector3(0f, 1.17f, 0f)),
+            (HumanBodyBones.Head, HumanBodyBones.Neck, new Vector3(0f, 1.23f, 0f)),
+            (HumanBodyBones.LeftShoulder, HumanBodyBones.UpperChest, new Vector3(-0.04f, 1.14f, 0f)),
+            (HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftShoulder, new Vector3(-0.13f, 1.14f, 0f)),
+            (HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftUpperArm, new Vector3(-0.36f, 1.14f, 0f)),
+            (HumanBodyBones.LeftHand, HumanBodyBones.LeftLowerArm, new Vector3(-0.58f, 1.14f, 0f)),
+            (HumanBodyBones.RightShoulder, HumanBodyBones.UpperChest, new Vector3(0.04f, 1.14f, 0f)),
+            (HumanBodyBones.RightUpperArm, HumanBodyBones.RightShoulder, new Vector3(0.13f, 1.14f, 0f)),
+            (HumanBodyBones.RightLowerArm, HumanBodyBones.RightUpperArm, new Vector3(0.36f, 1.14f, 0f)),
+            (HumanBodyBones.RightHand, HumanBodyBones.RightLowerArm, new Vector3(0.58f, 1.14f, 0f)),
+            (HumanBodyBones.LeftUpperLeg, HumanBodyBones.Hips, new Vector3(-0.08f, 0.74f, 0f)),
+            (HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftUpperLeg, new Vector3(-0.08f, 0.40f, 0f)),
+            (HumanBodyBones.LeftFoot, HumanBodyBones.LeftLowerLeg, new Vector3(-0.08f, 0.06f, 0f)),
+            (HumanBodyBones.RightUpperLeg, HumanBodyBones.Hips, new Vector3(0.08f, 0.74f, 0f)),
+            (HumanBodyBones.RightLowerLeg, HumanBodyBones.RightUpperLeg, new Vector3(0.08f, 0.40f, 0f)),
+            (HumanBodyBones.RightFoot, HumanBodyBones.RightLowerLeg, new Vector3(0.08f, 0.06f, 0f)),
+        };
+
+        /// <summary>
+        /// A humanoid of about 1.38 m (eyes at 1.25 m) times <paramref name="scale"/>, in a T pose,
+        /// with simple shapes for a body so that the pictures show where the badges are.
+        /// </summary>
+        private static GameObject MakeAvatar(string name, float scale, bool withUpperChest)
+        {
+            var root = new GameObject(name);
+            var armature = new GameObject("Armature");
+            armature.transform.SetParent(root.transform, false);
+            var bones = new Dictionary<HumanBodyBones, Transform>();
+            foreach (var (bone, parent, position) in Skeleton)
+            {
+                if (bone == HumanBodyBones.UpperChest && !withUpperChest)
+                {
+                    continue;
+                }
+                var actualParent = parent;
+                if (actualParent == HumanBodyBones.UpperChest && !withUpperChest)
+                {
+                    actualParent = HumanBodyBones.Chest;
+                }
+                var go = new GameObject(bone.ToString());
+                go.transform.SetParent(actualParent == HumanBodyBones.LastBone ? armature.transform : bones[actualParent], true);
+                go.transform.position = position * scale;
+                bones[bone] = go.transform;
+            }
+
+            var skin = new Material(Shader.Find("Standard")) { color = new Color(0.72f, 0.74f, 0.8f) };
+            void Shape(PrimitiveType type, HumanBodyBones bone, Vector3 position, Vector3 size)
+            {
+                var shape = GameObject.CreatePrimitive(type);
+                Object.DestroyImmediate(shape.GetComponent<Collider>());
+                shape.GetComponent<MeshRenderer>().sharedMaterial = skin;
+                shape.transform.SetParent(bones[bone], true);
+                shape.transform.position = position * scale;
+                shape.transform.localScale = size * scale;
+            }
+            Shape(PrimitiveType.Sphere, HumanBodyBones.Head, new Vector3(0f, 1.3f, 0f), new Vector3(0.22f, 0.24f, 0.22f));
+            Shape(PrimitiveType.Capsule, HumanBodyBones.Chest, new Vector3(0f, 0.98f, 0f), new Vector3(0.26f, 0.2f, 0.17f));
+            Shape(PrimitiveType.Capsule, HumanBodyBones.Hips, new Vector3(0f, 0.6f, 0f), new Vector3(0.2f, 0.36f, 0.15f));
+            Shape(PrimitiveType.Cube, HumanBodyBones.LeftUpperArm, new Vector3(-0.36f, 1.14f, 0f), new Vector3(0.46f, 0.06f, 0.06f));
+            Shape(PrimitiveType.Cube, HumanBodyBones.RightUpperArm, new Vector3(0.36f, 1.14f, 0f), new Vector3(0.46f, 0.06f, 0.06f));
+            Shape(PrimitiveType.Sphere, HumanBodyBones.LeftHand, new Vector3(-0.62f, 1.14f, 0f), new Vector3(0.09f, 0.04f, 0.07f));
+            Shape(PrimitiveType.Sphere, HumanBodyBones.RightHand, new Vector3(0.62f, 1.14f, 0f), new Vector3(0.09f, 0.04f, 0.07f));
+
+            var description = new HumanDescription
+            {
+                human = bones.Select(b => new HumanBone
+                {
+                    boneName = b.Value.name,
+                    humanName = HumanTrait.BoneName[(int)b.Key],
+                    limit = new HumanLimit { useDefaultValues = true },
+                }).ToArray(),
+                skeleton = root.GetComponentsInChildren<Transform>(true).Select(t => new SkeletonBone
+                {
+                    name = t.name,
+                    position = t.localPosition,
+                    rotation = t.localRotation,
+                    scale = t.localScale,
+                }).ToArray(),
+                upperArmTwist = 0.5f,
+                lowerArmTwist = 0.5f,
+                upperLegTwist = 0.5f,
+                lowerLegTwist = 0.5f,
+                armStretch = 0.05f,
+                legStretch = 0.05f,
+                feetSpacing = 0f,
+                hasTranslationDoF = false,
+            };
+            var avatar = AvatarBuilder.BuildHumanAvatar(root, description);
+            avatar.name = name;
+            var animator = root.AddComponent<Animator>();
+            animator.avatar = avatar;
+            Check(avatar.isValid && avatar.isHuman, $"[{name}] the test avatar is a valid humanoid");
+
+            var descriptor = root.AddComponent<VRCAvatarDescriptor>();
+            descriptor.ViewPosition = new Vector3(0f, 1.25f, 0.07f) * scale;
+            return root;
+        }
+
+        // ---- Building ----
+
+        private static GameObject BuildAndCheck(GameObject prefab, string name, float scale, bool withUpperChest)
+        {
+            var avatar = MakeAvatar(name, scale, withUpperChest);
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
+            Check(instance != null, $"[{name}] the prefab drops onto the avatar's root");
+
+            var built = Object.Instantiate(avatar);
+            built.name = name + " (built)";
+            avatar.SetActive(false);
+            AvatarProcessor.ProcessAvatar(built);
+            var root = built.transform;
+            var animator = built.GetComponent<Animator>();
+
+            Check(built.GetComponentsInChildren<HicpacthBadges>(true).Length == 0, $"[{name}] the editor-only marker is gone after the build");
+            Check(built.GetComponentsInChildren<AvatarTagComponent>(true).Length == 0, $"[{name}] no Modular Avatar component is left after the build");
+
+            var descriptor = built.GetComponent<VRCAvatarDescriptor>();
+            CheckExpressionParameters(name, descriptor.expressionParameters);
+            CheckMenu(name, descriptor.expressionsMenu);
+            var fx = descriptor.baseAnimationLayers.FirstOrDefault(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController as AnimatorController;
+            Check(fx != null, $"[{name}] the avatar has an FX controller");
+            if (fx != null)
+            {
+                CheckFx(name, fx, built);
+            }
+
+            // Where the anchors went.
+            var prefabRoot = root.Find("ASTAROT Avatar Link");
+            Check(prefabRoot != null, $"[{name}] the prefab's root is still on the avatar");
+            var head = animator.GetBoneTransform(HumanBodyBones.Head);
+            var chestBone = withUpperChest ? HumanBodyBones.UpperChest : HumanBodyBones.Chest;
+            var chest = animator.GetBoneTransform(chestBone);
+            var lowerArm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            var anchors = FindAll(root, HicpacthBuilder.PlaceNames);
+            Check(anchors[0] != null && anchors[0].parent == head, $"[{name}] the head anchor is on the head bone");
+            Check(anchors[1] != null && anchors[1].parent == chest, $"[{name}] the chest anchor is on the {chestBone} bone");
+            Check(anchors[2] != null && anchors[2].parent == lowerArm, $"[{name}] the wrist anchor is on the left lower arm");
+            if (anchors.All(a => a != null))
+            {
+                var eye = 1.25f * scale;
+                Check(Near(anchors[0].position, new Vector3(0f, eye + 0.24f * scale, 0f)), $"[{name}] the head anchor is 0.24 × size above the eyes, over the head: {anchors[0].position:F3}");
+                Check(anchors[1].position.z > 0.1f * scale && anchors[1].position.y > 0.99f * scale && anchors[1].position.y < 1.23f * scale,
+                    $"[{name}] the chest anchor is in front of the chest, below the neck: {anchors[1].position:F3}");
+                var hand = animator.GetBoneTransform(HumanBodyBones.LeftHand).position;
+                Check(Vector3.Distance(anchors[2].position, hand) < 0.15f * scale && anchors[2].position.y > hand.y && anchors[2].position.x > hand.x,
+                    $"[{name}] the wrist anchor is above the wrist, toward the elbow: {anchors[2].position:F3}");
+                Note($"[{name}] anchors: head {anchors[0].position:F3}, chest {anchors[1].position:F3}, wrist {anchors[2].position:F3}");
+            }
+
+            var badges = prefabRoot != null ? prefabRoot.Find(HicpacthBuilder.BadgesPath) : null;
+            Check(badges != null && Mathf.Abs(badges.lossyScale.y - scale) < 0.001f, $"[{name}] the row is scaled to the avatar ({(badges != null ? badges.lossyScale.y : 0f):F3} for {scale})");
+            var constraint = badges != null ? badges.GetComponent<VRCParentConstraint>() : null;
+            Check(constraint != null && constraint.Sources.Count == 3 && constraint.IsActive, $"[{name}] the row has an active parent constraint with three sources");
+            if (constraint != null && anchors.All(a => a != null))
+            {
+                Check(constraint.Sources[0].SourceTransform == anchors[0] && constraint.Sources[1].SourceTransform == anchors[1] && constraint.Sources[2].SourceTransform == anchors[2],
+                    $"[{name}] the constraint's sources are the head, chest and wrist anchors, in that order");
+                Check(Mathf.Approximately(constraint.Sources[0].Weight, 1f) && constraint.Sources[1].Weight == 0f && constraint.Sources[2].Weight == 0f,
+                    $"[{name}] the row follows the head anchor at first");
+            }
+
+            if (Mathf.Approximately(scale, 1f))
+            {
+                return built;
+            }
+            Object.DestroyImmediate(built);
+            return null;
+        }
+
+        private static Transform[] FindAll(Transform root, string[] names)
+        {
+            var all = root.GetComponentsInChildren<Transform>(true);
+            return names.Select(n => all.FirstOrDefault(t => t.name == n && t.parent != null && t.parent.name != "Badge position")).ToArray();
+        }
+
+        private static bool Near(Vector3 a, Vector3 b, float tolerance = 0.005f) => Vector3.Distance(a, b) < tolerance;
+
+        private static void CheckExpressionParameters(string name, VRCExpressionParameters parameters)
+        {
+            Check(parameters != null, $"[{name}] the avatar has expression parameters");
+            if (parameters == null)
+            {
+                return;
+            }
+            var expected = new Dictionary<string, (VRCExpressionParameters.ValueType type, bool saved, float value)>
+            {
+                [HicpacthBuilder.Translating] = (VRCExpressionParameters.ValueType.Bool, false, 0f),
+                [HicpacthBuilder.Speaking] = (VRCExpressionParameters.ValueType.Bool, false, 0f),
+                [HicpacthBuilder.VoiceChanger] = (VRCExpressionParameters.ValueType.Bool, false, 0f),
+                [HicpacthBuilder.Show] = (VRCExpressionParameters.ValueType.Bool, true, 1f),
+                [HicpacthBuilder.Place] = (VRCExpressionParameters.ValueType.Int, true, 0f),
+            };
+            foreach (var pair in expected)
+            {
+                var p = parameters.parameters.FirstOrDefault(x => x.name == pair.Key);
+                Check(p != null && p.valueType == pair.Value.type && p.networkSynced && p.saved == pair.Value.saved && Mathf.Approximately(p.defaultValue, pair.Value.value),
+                    $"[{name}] expression parameter {pair.Key}: {pair.Value.type}, synced, saved={pair.Value.saved}, default {pair.Value.value}");
+            }
+            var ours = parameters.parameters.Where(p => expected.ContainsKey(p.name)).ToArray();
+            var bits = ours.Sum(p => p.valueType == VRCExpressionParameters.ValueType.Bool ? 1 : 8);
+            Check(bits == 12, $"[{name}] the prefab's synced parameters cost {bits} bits (3 + 1 + 8)");
+            Note($"[{name}] all synced parameters on the test avatar: {parameters.CalcTotalCost()} bits");
+        }
+
+        private static void CheckMenu(string name, VRCExpressionsMenu menu)
+        {
+            Check(menu != null, $"[{name}] the avatar has an expressions menu");
+            var astarot = menu != null ? menu.controls.FirstOrDefault(c => c.name == "ASTAROT") : null;
+            Check(astarot != null && astarot.type == VRCExpressionsMenu.Control.ControlType.SubMenu && astarot.subMenu != null && astarot.icon != null,
+                $"[{name}] the root menu has the ASTAROT submenu with its icon");
+            if (astarot?.subMenu == null)
+            {
+                return;
+            }
+            var show = astarot.subMenu.controls.FirstOrDefault(c => c.name == "Show badges");
+            Check(show != null && show.type == VRCExpressionsMenu.Control.ControlType.Toggle && show.parameter.name == HicpacthBuilder.Show && Mathf.Approximately(show.value, 1f) && show.icon != null,
+                $"[{name}] ASTAROT > Show badges toggles {HicpacthBuilder.Show}");
+            var position = astarot.subMenu.controls.FirstOrDefault(c => c.name == "Badge position");
+            Check(position != null && position.type == VRCExpressionsMenu.Control.ControlType.SubMenu && position.subMenu != null,
+                $"[{name}] ASTAROT > Badge position is a submenu");
+            if (position?.subMenu == null)
+            {
+                return;
+            }
+            for (var i = 0; i < HicpacthBuilder.PlaceNames.Length; i++)
+            {
+                var item = position.subMenu.controls.ElementAtOrDefault(i);
+                Check(item != null && item.name == HicpacthBuilder.PlaceNames[i] && item.type == VRCExpressionsMenu.Control.ControlType.Toggle && item.parameter.name == HicpacthBuilder.Place && Mathf.Approximately(item.value, i) && item.icon != null,
+                    $"[{name}] Badge position > {HicpacthBuilder.PlaceNames[i]} sets {HicpacthBuilder.Place} to {i}");
+            }
+        }
+
+        private static void CheckFx(string name, AnimatorController fx, GameObject avatar)
+        {
+            var ours = fx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray();
+            Check(ours.Length == 5, $"[{name}] FX has the five ASTAROT Badges layers ({ours.Length})");
+            Check(ours.All(l => l.defaultWeight > 0.99f), $"[{name}] the layers have weight 1");
+            foreach (var (param, type) in new[]
+            {
+                (HicpacthBuilder.Translating, AnimatorControllerParameterType.Bool),
+                (HicpacthBuilder.Speaking, AnimatorControllerParameterType.Bool),
+                (HicpacthBuilder.VoiceChanger, AnimatorControllerParameterType.Bool),
+                (HicpacthBuilder.Show, AnimatorControllerParameterType.Bool),
+                (HicpacthBuilder.Place, AnimatorControllerParameterType.Int),
+            })
+            {
+                Check(fx.parameters.Any(p => p.name == param && p.type == type), $"[{name}] FX has the parameter {param} ({type}), not renamed");
+            }
+            var missing = new List<string>();
+            foreach (var layer in ours)
+            {
+                foreach (var state in layer.stateMachine.states)
+                {
+                    if (!(state.state.motion is AnimationClip clip))
+                    {
+                        continue;
+                    }
+                    foreach (var binding in AnimationUtility.GetCurveBindings(clip))
+                    {
+                        if (AnimationUtility.GetAnimatedObject(avatar, binding) == null)
+                        {
+                            missing.Add($"{clip.name}: {binding.path} {binding.propertyName}");
+                        }
+                    }
+                }
+            }
+            Check(missing.Count == 0, $"[{name}] every animated path and property exists on the built avatar" + (missing.Count > 0 ? ": " + string.Join("; ", missing) : ""));
+            var writeDefaults = ours.SelectMany(l => l.stateMachine.states).Select(s => s.state.writeDefaultValues).Distinct().ToArray();
+            Note($"[{name}] write defaults of the merged states: {string.Join(", ", writeDefaults)}");
+        }
+
+        // ---- What the FX layers do ----
+
+        private static void CheckAnimator(GameObject built)
+        {
+            var descriptor = built.GetComponent<VRCAvatarDescriptor>();
+            var fx = descriptor.baseAnimationLayers.First(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController;
+            var animator = built.GetComponent<Animator>();
+            animator.runtimeAnimatorController = fx;
+            animator.Rebind();
+            var prefabRoot = built.transform.Find("ASTAROT Avatar Link");
+            var badges = prefabRoot.Find(HicpacthBuilder.BadgesPath);
+            var translating = prefabRoot.Find(HicpacthBuilder.TranslatingPath);
+            var speaking = prefabRoot.Find(HicpacthBuilder.SpeakingPath);
+            var voiceChanger = prefabRoot.Find(HicpacthBuilder.VoiceChangerPath);
+            var constraint = badges.GetComponent<VRCParentConstraint>();
+
+            void Step(float seconds = 0.1f)
+            {
+                for (var t = 0f; t < seconds; t += 0.05f)
+                {
+                    animator.Update(0.05f);
+                }
+            }
+            string State() => $"show={badges.gameObject.activeSelf} translating={translating.gameObject.activeSelf} speaking={speaking.gameObject.activeSelf} voiceChanger={voiceChanger.gameObject.activeSelf}";
+
+            // VRChat sets each parameter to its expression parameter's default as the avatar loads.
+            animator.SetBool(HicpacthBuilder.Show, true);
+            animator.SetInteger(HicpacthBuilder.Place, 0);
+            Step();
+            Check(badges.gameObject.activeSelf && !translating.gameObject.activeSelf && !speaking.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf,
+                "FX: at first the row is shown and no badge is on (" + State() + ")");
+
+            animator.SetBool(HicpacthBuilder.Translating, true);
+            Step();
+            Check(translating.gameObject.activeSelf && !speaking.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf, "FX: Translating on shows only the translating badge (" + State() + ")");
+
+            animator.SetBool(HicpacthBuilder.Speaking, true);
+            Step(0.45f);
+            Check(speaking.gameObject.activeSelf && speaking.localScale.x > 1.05f, $"FX: Speaking on shows the speaking badge and it pulses (scale {speaking.localScale.x:F3})");
+
+            animator.SetBool(HicpacthBuilder.VoiceChanger, true);
+            Step();
+            Check(voiceChanger.gameObject.activeSelf, "FX: RVC on shows the voice changer badge (" + State() + ")");
+
+            animator.SetBool(HicpacthBuilder.Speaking, false);
+            Step();
+            Check(!speaking.gameObject.activeSelf && Mathf.Approximately(speaking.localScale.x, 1f) && translating.gameObject.activeSelf && voiceChanger.gameObject.activeSelf,
+                "FX: Speaking off hides only the speaking badge and resets its scale (" + State() + ")");
+
+            animator.SetBool(HicpacthBuilder.Show, false);
+            Step();
+            Check(!badges.gameObject.activeSelf, "FX: Show badges off hides the row (" + State() + ")");
+            animator.SetBool(HicpacthBuilder.Show, true);
+            Step();
+            Check(badges.gameObject.activeSelf && translating.gameObject.activeSelf, "FX: Show badges on shows the row again with its badges (" + State() + ")");
+
+            for (var i = HicpacthBuilder.PlaceNames.Length - 1; i >= 0; i--)
+            {
+                animator.SetInteger(HicpacthBuilder.Place, i);
+                Step();
+                var weights = Enumerable.Range(0, 3).Select(j => constraint.Sources[j].Weight).ToArray();
+                Check(Enumerable.Range(0, 3).All(j => Mathf.Approximately(weights[j], i == j ? 1f : 0f)),
+                    $"FX: Place {i} ({HicpacthBuilder.PlaceNames[i]}) sets the constraint's weights to {string.Join(", ", weights.Select(w => w.ToString("F0")))}");
+            }
+
+            animator.SetBool(HicpacthBuilder.Translating, false);
+            animator.SetBool(HicpacthBuilder.VoiceChanger, false);
+            Step();
+            Check(!translating.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf, "FX: all off hides every badge (" + State() + ")");
+            animator.runtimeAnimatorController = null;
+        }
+
+        // ---- Pictures ----
+
+        private static void RenderPictures(GameObject built)
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                Note("no graphics device (-nographics): no pictures");
+                return;
+            }
+            var prefabRoot = built.transform.Find("ASTAROT Avatar Link");
+            var badges = prefabRoot.Find(HicpacthBuilder.BadgesPath);
+            badges.gameObject.SetActive(true);
+            foreach (Transform badge in badges)
+            {
+                badge.gameObject.SetActive(true);
+            }
+            var constraint = badges.GetComponent<VRCParentConstraint>();
+            constraint.IsActive = false;
+            var anchors = FindAll(built.transform, HicpacthBuilder.PlaceNames);
+
+            var light = new GameObject("Light").AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.transform.rotation = Quaternion.Euler(40f, 150f, 0f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.5f);
+
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.16f, 0.17f, 0.2f);
+            camera.fieldOfView = 40f;
+            camera.nearClipPlane = 0.02f;
+
+            void Shot(string file, int place, Vector3 eye, Vector3 target, bool fallback = false)
+            {
+                badges.SetPositionAndRotation(anchors[place].position, anchors[place].rotation);
+                var renderers = badges.GetComponentsInChildren<MeshRenderer>(true);
+                var original = renderers[0].sharedMaterial;
+                Material fallbackMaterial = null;
+                if (fallback)
+                {
+                    fallbackMaterial = new Material(Shader.Find("Unlit/Transparent")) { mainTexture = original.mainTexture };
+                    foreach (var r in renderers)
+                    {
+                        r.sharedMaterial = fallbackMaterial;
+                    }
+                }
+                camera.transform.position = eye;
+                camera.transform.LookAt(target);
+                var rt = new RenderTexture(960, 720, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+                camera.targetTexture = rt;
+                camera.Render();
+                RenderTexture.active = rt;
+                var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(Path.Combine(_outDir, file), image.EncodeToPNG());
+                RenderTexture.active = null;
+                camera.targetTexture = null;
+                Object.DestroyImmediate(rt);
+                Object.DestroyImmediate(image);
+                if (fallbackMaterial != null)
+                {
+                    foreach (var r in renderers)
+                    {
+                        r.sharedMaterial = original;
+                    }
+                    Object.DestroyImmediate(fallbackMaterial);
+                }
+                Note("picture " + file);
+            }
+
+            Shot("01-head-front.png", 0, new Vector3(0.3f, 1.4f, 1.9f), new Vector3(0f, 1.25f, 0f));
+            Shot("02-head-side.png", 0, new Vector3(1.9f, 1.45f, 0.3f), new Vector3(0f, 1.3f, 0f));
+            Shot("03-head-behind.png", 0, new Vector3(-0.4f, 1.5f, -1.8f), new Vector3(0f, 1.3f, 0f));
+            Shot("04-chest-front.png", 1, new Vector3(0.25f, 1.2f, 1.5f), new Vector3(0f, 1.05f, 0f));
+            Shot("05-wrist-own-view.png", 2, new Vector3(-0.15f, 1.5f, 0.35f), anchors[2].position);
+            Shot("06-head-front-fallback.png", 0, new Vector3(0.3f, 1.4f, 1.9f), new Vector3(0f, 1.25f, 0f), fallback: true);
+            Shot("07-head-side-fallback.png", 0, new Vector3(1.9f, 1.45f, 0.3f), new Vector3(0f, 1.3f, 0f), fallback: true);
+            Check(File.Exists(Path.Combine(_outDir, "01-head-front.png")), "the pictures were rendered");
+        }
+    }
+}
