@@ -50,6 +50,12 @@ namespace Hicpacth.Dev
         /// <summary>The places of the row, in the order of the Place parameter's values.</summary>
         public static readonly string[] PlaceNames = { "Above head", "Chest", "Left wrist" };
 
+        /// <summary>
+        /// The anchors' names. They differ from the places' so that they do not read as the
+        /// avatar's own bones (an avatar often has a bone named "Chest") once they sit on them.
+        /// </summary>
+        public static readonly string[] AnchorNames = { "Above head anchor", "Chest anchor", "Left wrist anchor" };
+
         private struct BadgeSpec
         {
             public string Name;
@@ -181,24 +187,30 @@ namespace Hicpacth.Dev
         /// <summary>
         /// A badge's quad. Its vertices hold its place in the row (the object sits at the row's
         /// center), and its bounds are wide enough for the quad turned to any side by the shader.
+        /// The quad faces the avatar's front (+Z) as seen by someone standing in front of it, so
+        /// object X is mirrored: that person's left is +X. The shader turns X back when it faces
+        /// the quad to the viewer, and VRChat's fallback draws it as it is.
         /// </summary>
         private static Mesh BuildMesh(BadgeSpec spec)
         {
             var h = BadgeSize / 2f;
             var x = spec.Offset;
             var c = spec.Cell;
+            // As the viewer sees it: left to right, bottom to top.
+            Vector3 Seen(float right, float up) => new Vector3(-right, up, 0f);
             var mesh = new Mesh { name = spec.MeshName };
             mesh.vertices = new[]
             {
-                new Vector3(x - h, -h, 0f), new Vector3(x + h, -h, 0f),
-                new Vector3(x - h, h, 0f), new Vector3(x + h, h, 0f),
+                Seen(x - h, -h), Seen(x + h, -h),
+                Seen(x - h, h), Seen(x + h, h),
             };
             mesh.uv = new[]
             {
                 new Vector2(c.xMin, c.yMin), new Vector2(c.xMax, c.yMin),
                 new Vector2(c.xMin, c.yMax), new Vector2(c.xMax, c.yMax),
             };
-            mesh.normals = Enumerable.Repeat(Vector3.back, 4).ToArray();
+            mesh.normals = Enumerable.Repeat(Vector3.forward, 4).ToArray();
+            // Clockwise as the viewer in front sees it, so that the front face is toward them.
             mesh.triangles = new[] { 0, 2, 1, 2, 3, 1 };
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 0.5f);
             return SaveAsset(mesh, $"{RuntimeRoot}/Meshes/{spec.MeshName}.asset");
@@ -293,9 +305,9 @@ namespace Hicpacth.Dev
             // and Modular Avatar moves them onto their bones, keeping their world pose. These
             // positions are for an avatar whose eyes are 1.25 m high, in a T pose.
             var anchors = Child(root, "Anchors");
-            var head = Anchor(anchors, PlaceNames[0], HumanBodyBones.Head, new Vector3(0f, 1.49f, 0f));
-            var chest = Anchor(anchors, PlaceNames[1], HumanBodyBones.Chest, new Vector3(0f, 1.05f, 0.17f));
-            var wrist = Anchor(anchors, PlaceNames[2], HumanBodyBones.LeftLowerArm, new Vector3(-0.53f, 1.24f, 0f));
+            var head = Anchor(anchors, AnchorNames[0], HumanBodyBones.Head, new Vector3(0f, 1.49f, 0f));
+            var chest = Anchor(anchors, AnchorNames[1], HumanBodyBones.Chest, new Vector3(0f, 1.05f, 0.17f));
+            var wrist = Anchor(anchors, AnchorNames[2], HumanBodyBones.LeftLowerArm, new Vector3(-0.51f, 1.24f, 0f));
 
             // The row: it follows one anchor at a time (the Place parameter sets the weights).
             var badges = Child(root, "Badges");

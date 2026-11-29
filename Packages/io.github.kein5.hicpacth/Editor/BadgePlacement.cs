@@ -21,8 +21,8 @@ namespace Hicpacth.Editor
         internal const float ChestDepth = 0.17f;
         /// <summary>From the wrist toward the elbow.</summary>
         internal const float WristBack = 0.07f;
-        /// <summary>Above the wrist, over the back of the hand in a T or A pose.</summary>
-        internal const float WristLift = 0.06f;
+        /// <summary>Above the wrist, over the back of the hand in a T or A pose, clear of the forearm.</summary>
+        internal const float WristLift = 0.1f;
 
         public static void Apply(Transform avatarRoot, HicpacthBadges badges)
         {
