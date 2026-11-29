@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Badge: text to speech is speaking. Orange disc, white ring, a speaker with two sound waves. -->
+  <circle cx="128" cy="128" r="120" fill="#000000" fill-opacity="0.35"/>
+  <circle cx="128" cy="128" r="114" fill="#FFFFFF"/>
+  <circle cx="128" cy="128" r="101" fill="#E5650B"/>
+  <path d="M58 104 H84 L122 72 V184 L84 152 H58 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M146 102 A36 36 0 0 1 146 154" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round"/>
+  <path d="M166 78 A66 66 0 0 1 166 178" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round"/>
+</svg>

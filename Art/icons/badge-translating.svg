@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Badge: ASTAROT is translating. Blue disc, white ring, the "文 / A" translation mark. -->
+  <circle cx="128" cy="128" r="120" fill="#000000" fill-opacity="0.35"/>
+  <circle cx="128" cy="128" r="114" fill="#FFFFFF"/>
+  <circle cx="128" cy="128" r="101" fill="#2F6FED"/>
+  <text x="98" y="128" font-family="Noto Sans CJK JP" font-weight="700" font-size="88" fill="#FFFFFF" text-anchor="middle">文</text>
+  <rect x="122" y="118" width="84" height="84" rx="14" fill="#FFFFFF"/>
+  <text x="164" y="191" font-family="Noto Sans CJK JP" font-weight="700" font-size="78" fill="#2F6FED" text-anchor="middle">A</text>
+</svg>
