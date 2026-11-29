@@ -14,6 +14,10 @@ It is an experimental feature of ASTAROT 0.8.0, and so is this gimmick. Its code
 | Orange, a speaker, pulsing | text to speech is being heard | `ASTAROT/Speaking` |
 | Purple, a mask over a wave | the voice changer (RVC) is running | `ASTAROT/RVC` |
 
+![The three badges above the head, from the front, side and behind, on the chest, on the left wrist, and with VRChat's fallback shader](Art/preview.png)
+
+*All three badges on, on a test avatar, as `Dev/build-and-check.sh` renders them in Unity.*
+
 The badges sit in a row that always faces the person looking at it, in a fixed order, so a badge's place also tells which one it is. The parameters are synced, so everyone sees the same badges. You see them in a mirror, or on your own wrist if you put them there.
 
 Your avatar's menu gets an **ASTAROT** submenu:
@@ -46,7 +50,7 @@ On the prefab's root, the **ASTAROT Avatar Link Badges** component has two setti
 - **Place automatically** (on at first): when the avatar is built, the badges are placed from its bones and its view position (above the head, in front of the upper chest, above the left wrist) and sized to its height.
 - **Size**: a factor on that size.
 
-To place them by hand, turn off **Place automatically** and move the objects under `Anchors` (`Above head`, `Chest`, `Left wrist`) to where the middle of the row should be, with the avatar in its usual pose. Each anchor follows its bone (the head, the chest and the left lower arm).
+To place them by hand, turn off **Place automatically** and move the objects under `Anchors` (`Above head anchor`, `Chest anchor`, `Left wrist anchor`) to where the middle of the row should be, with the avatar in its usual pose. Each anchor follows its bone (the head, the chest and the left lower arm).
 
 ## ASTAROT's settings
 
@@ -111,6 +115,10 @@ ASTAROT 0.8.0の実験的機能で、このギミックも実験的です。コ�
 | 橙、スピーカー、脈打つ | テキスト読み上げが聞こえている | `ASTAROT/Speaking` |
 | 紫、波の上の仮面 | ボイスチェンジャー（RVC）が動いている | `ASTAROT/RVC` |
 
+![頭の上（正面、横、後ろ）、胸、左の手首、VRChatの代わりのシェーダーで見た3つのバッジ](Art/preview.png)
+
+*3つともオンにしたバッジ。テスト用のアバターで、`Dev/build-and-check.sh`がUnityで描いたもの。*
+
 バッジは横一列に並び、列は見ている人のほうを常に向きます。並ぶ順は決まっているので、位置でもどのバッジかが分かります。パラメーターは同期するので、全員に同じバッジが見えます。自分では、鏡で見るか、手首に置けば手首で見られます。
 
 アバターのメニューに**ASTAROT**のサブメニューが加わります。
@@ -143,7 +151,7 @@ Prefabのルートにある**ASTAROT Avatar Link Badges**のコンポーネン�
 - **Place automatically**（最初はオン）: アバターをビルドするときに、ボーンとビューポジションからバッジの場所（頭の上、胸の上のほうの前、左の手首の上）を決め、背の高さに合わせて大きさを決めます。
 - **Size**: その大きさに掛ける倍率です。
 
-自分で置くときは、**Place automatically**をオフにして、`Anchors`の下のオブジェクト（`Above head`、`Chest`、`Left wrist`）を、アバターをいつもの姿勢にした状態で、列の真ん中にしたい場所へ動かします。アンカーはそれぞれのボーン（頭、胸、左の前腕）に付いて動きます。
+自分で置くときは、**Place automatically**をオフにして、`Anchors`の下のオブジェクト（`Above head anchor`、`Chest anchor`、`Left wrist anchor`）を、アバターをいつもの姿勢にした状態で、列の真ん中にしたい場所へ動かします。アンカーはそれぞれのボーン（頭、胸、左の前腕）に付いて動きます。
 
 ## ASTAROTの設定
 
