@@ -4,7 +4,7 @@
 
 ASTAROT Avatar Link shows the state of [ASTAROT](https://github.com/kein5/astarot) as badges on your VRChat avatar: whether ASTAROT is translating, whether text to speech is speaking, and whether the voice changer is on. ASTAROT sends the state as avatar parameters over OSC, and the badges follow them, for you and for the people around you.
 
-It is an experimental feature of ASTAROT 0.8.0, and so is this gimmick. Its code name is Hicpacth, and its package is `io.github.kein5.hicpacth`.
+It is an experimental feature of ASTAROT 0.8.0, and so is this gimmick. Its code name is Hicpacth, and its package is `io.github.kein5.astarot-avatar-link`.
 
 ## What it shows
 
@@ -85,7 +85,7 @@ This is experimental, like the feature in ASTAROT. What has been checked so far,
 
 ## Development
 
-The repository holds the package (`Packages/io.github.kein5.hicpacth`), a development package that builds and checks its assets (`Dev/io.github.kein5.hicpacth.dev`), and the icons' sources (`Art`).
+The repository holds the package (`Packages/io.github.kein5.astarot-avatar-link`), a development package that builds and checks its assets (`Dev/io.github.kein5.astarot-avatar-link.dev`), and the icons' sources (`Art`).
 
 - `sh Art/render.sh` renders the icons (SVG) into the package's textures. It needs `rsvg-convert`, ImageMagick 7 and the font Noto Sans CJK JP.
 - `sh Dev/setup-dev-project.sh <folder>` creates a Unity project outside the repository with the pinned VRChat SDK, NDMF and Modular Avatar, and with this repository's packages by path. It needs [vrc-get](https://github.com/vrc-get/vrc-get).
@@ -105,7 +105,7 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 
 ASTAROT Avatar Linkは、[ASTAROT](https://github.com/kein5/astarot)の状態を、VRChatのアバターの上にバッジで表示します。表示するのは、翻訳中かどうか、テキスト読み上げが話しているかどうか、ボイスチェンジャーがオンかどうかの3つです。ASTAROTが状態をアバターパラメーターとしてOSCで送り、バッジはそれに従います。自分にも周りの人にも見えます。
 
-ASTAROT 0.8.0の実験的機能で、このギミックも実験的です。コードネームはHicpacth、パッケージ名は`io.github.kein5.hicpacth`です。
+ASTAROT 0.8.0の実験的機能で、このギミックも実験的です。コードネームはHicpacth、パッケージ名は`io.github.kein5.astarot-avatar-link`です。
 
 ## 表示するもの
 
@@ -186,7 +186,7 @@ ASTAROTの機能と同じく、実験的です。確かめたことと、まだ�
 
 ## 開発
 
-リポジトリには、パッケージ（`Packages/io.github.kein5.hicpacth`）、そのアセットを作って確かめる開発用のパッケージ（`Dev/io.github.kein5.hicpacth.dev`）、アイコンの元データ（`Art`）があります。
+リポジトリには、パッケージ（`Packages/io.github.kein5.astarot-avatar-link`）、そのアセットを作って確かめる開発用のパッケージ（`Dev/io.github.kein5.astarot-avatar-link.dev`）、アイコンの元データ（`Art`）があります。
 
 - `sh Art/render.sh`は、アイコン（SVG）をパッケージのテクスチャに書き出します。`rsvg-convert`、ImageMagick 7、フォントのNoto Sans CJK JPが要ります。
 - `sh Dev/setup-dev-project.sh <フォルダー>`は、リポジトリの外にUnityのプロジェクトを作ります。版を固定したVRChat SDK、NDMF、Modular Avatarと、このリポジトリのパッケージ（パスで参照）が入ります。[vrc-get](https://github.com/vrc-get/vrc-get)が要ります。

@@ -1,5 +1,5 @@
 name: Release the package
-# Run by hand from develop's merge into main. Zips Packages/io.github.kein5.hicpacth (package.json
+# Run by hand from develop's merge into main. Zips Packages/io.github.kein5.astarot-avatar-link (package.json
 # at the zip's root, as VPM expects) and publishes a GitHub release named after the version in its
 # package.json, with the zip and the package.json. The listing workflow then adds it to the VPM
 # listing.
@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: write
     env:
-      PACKAGE: io.github.kein5.hicpacth
+      PACKAGE: io.github.kein5.astarot-avatar-link
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Read the version

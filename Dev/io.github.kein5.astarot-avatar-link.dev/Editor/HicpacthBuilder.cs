@@ -21,7 +21,7 @@ namespace Hicpacth.Dev
     /// </summary>
     public static class HicpacthBuilder
     {
-        public const string PackageRoot = "Packages/io.github.kein5.hicpacth";
+        public const string PackageRoot = "Packages/io.github.kein5.astarot-avatar-link";
         public const string RuntimeRoot = PackageRoot + "/Runtime";
         public const string PrefabPath = RuntimeRoot + "/ASTAROT Avatar Link.prefab";
         public const string ControllerPath = RuntimeRoot + "/Animations/ASTAROT Avatar Link FX.controller";

@@ -58,8 +58,8 @@ cat > "$project/Packages/manifest.json" <<JSON
     "com.unity.modules.vr": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0",
-    "io.github.kein5.hicpacth": "file:$repo/Packages/io.github.kein5.hicpacth",
-    "io.github.kein5.hicpacth.dev": "file:$repo/Dev/io.github.kein5.hicpacth.dev"
+    "io.github.kein5.astarot-avatar-link": "file:$repo/Packages/io.github.kein5.astarot-avatar-link",
+    "io.github.kein5.astarot-avatar-link.dev": "file:$repo/Dev/io.github.kein5.astarot-avatar-link.dev"
   }
 }
 JSON

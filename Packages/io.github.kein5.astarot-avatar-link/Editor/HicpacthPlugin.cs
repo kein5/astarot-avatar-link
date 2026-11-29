@@ -12,7 +12,7 @@ namespace Hicpacth.Editor
     /// </summary>
     internal sealed class HicpacthPlugin : Plugin<HicpacthPlugin>
     {
-        public override string QualifiedName => "io.github.kein5.hicpacth";
+        public override string QualifiedName => "io.github.kein5.astarot-avatar-link";
         public override string DisplayName => "ASTAROT Avatar Link";
 
         protected override void Configure()

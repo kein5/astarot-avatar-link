@@ -1,5 +1,5 @@
 {
-  "name": "io.github.kein5.hicpacth",
+  "name": "io.github.kein5.astarot-avatar-link",
   "displayName": "ASTAROT Avatar Link",
   "version": "0.8.0",
   "unity": "2022.3",
@@ -10,7 +10,7 @@
   },
   "license": "MIT",
   "documentationUrl": "https://github.com/kein5/astarot-avatar-link#readme",
-  "changelogUrl": "https://github.com/kein5/astarot-avatar-link/blob/develop/Packages/io.github.kein5.hicpacth/CHANGELOG.md",
+  "changelogUrl": "https://github.com/kein5/astarot-avatar-link/blob/develop/Packages/io.github.kein5.astarot-avatar-link/CHANGELOG.md",
   "licensesUrl": "https://github.com/kein5/astarot-avatar-link/blob/develop/LICENSE",
   "keywords": ["VRChat", "avatar", "OSC", "ASTAROT", "Modular Avatar"],
   "vpmDependencies": {
