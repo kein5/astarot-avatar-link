@@ -1,0 +1,12 @@
+{
+  "name": "io.github.kein5.astarot-avatar-link.dev",
+  "displayName": "ASTAROT Avatar Link (development)",
+  "version": "0.0.0",
+  "unity": "2022.3",
+  "description": "Builds the assets of ASTAROT Avatar Link and checks them. For the repository's development project only; it is not released.",
+  "author": {
+    "name": "kein5",
+    "url": "https://github.com/kein5"
+  },
+  "license": "MIT"
+}

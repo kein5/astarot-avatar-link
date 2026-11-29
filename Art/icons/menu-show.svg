@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Menu: show the badges. An eye. -->
+  <path d="M20 128 C56 66 200 66 236 128 C200 190 56 190 20 128 Z" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linejoin="round"/>
+  <circle cx="128" cy="128" r="38" fill="#A47AF5" stroke="#FFFFFF" stroke-width="12"/>
+</svg>
