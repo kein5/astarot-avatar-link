@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Builds the VPM listing (index.json) of ASTAROT Avatar Link from the repository's releases.
+
+Each published release that carries the package's zip and its package.json becomes one version in
+the listing, with the zip's URL and SHA-256. Drafts are left out. Standard library only.
+
+    GITHUB_TOKEN=... python3 Tools/listing/build_listing.py --repo kein5/astarot-avatar-link --out site
+
+Writes <out>/index.json and <out>/index.html (a page with the link that adds the listing to VCC).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+import os
+import pathlib
+import urllib.request
+
+PACKAGE = "io.github.kein5.hicpacth"
+LISTING = {
+    "name": "ASTAROT Avatar Link",
+    "id": "io.github.kein5.astarot-avatar-link",
+    "author": "kein5",
+}
+
+
+def fetch(url: str, token: str | None, accept: str = "application/vnd.github+json") -> bytes:
+    request = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "astarot-avatar-link-listing"})
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read()
+
+
+def releases(repo: str, token: str | None) -> list[dict]:
+    found: list[dict] = []
+    page = 1
+    while True:
+        batch = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}", token))
+        if not batch:
+            return found
+        found.extend(batch)
+        page += 1
+
+
+def build(repo: str, token: str | None) -> dict:
+    owner, name = repo.split("/", 1)
+    versions: dict[str, dict] = {}
+    for release in releases(repo, token):
+        if release.get("draft"):
+            continue
+        assets = {asset["name"]: asset for asset in release.get("assets", [])}
+        manifest_asset = assets.get("package.json")
+        if manifest_asset is None:
+            continue
+        manifest = json.loads(fetch(manifest_asset["url"], token, accept="application/octet-stream"))
+        if manifest.get("name") != PACKAGE:
+            continue
+        zip_name = f"{PACKAGE}-{manifest['version']}.zip"
+        zip_asset = assets.get(zip_name)
+        if zip_asset is None:
+            continue
+        data = fetch(zip_asset["url"], token, accept="application/octet-stream")
+        manifest["url"] = zip_asset["browser_download_url"]
+        manifest["zipSHA256"] = hashlib.sha256(data).hexdigest()
+        versions[manifest["version"]] = manifest
+    return {
+        **LISTING,
+        "url": f"https://{owner.lower()}.github.io/{name}/index.json",
+        "packages": {PACKAGE: {"versions": versions}},
+    }
+
+
+def page(listing: dict) -> str:
+    url = listing["url"]
+    versions = sorted(listing["packages"][PACKAGE]["versions"], reverse=True)
+    items = "".join(f"<li>{html.escape(v)}</li>" for v in versions) or "<li>No release yet.</li>"
+    return f"""<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASTAROT Avatar Link</title>
+<h1>ASTAROT Avatar Link</h1>
+<p>A VPM listing for VRChat Creator Companion (VCC) and ALCOM.</p>
+<p><a href="vcc://vpm/addRepo?url={html.escape(url)}">Add to VCC</a> or add this URL by hand: <code>{html.escape(url)}</code></p>
+<h2>Versions</h2>
+<ul>{items}</ul>
+<p><a href="https://github.com/{html.escape(LISTING['author'])}/astarot-avatar-link">Source and instructions</a></p>
+</html>
+"""
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--repo", required=True, help="owner/name of the GitHub repository")
+    parser.add_argument("--out", required=True, help="folder to write index.json and index.html to")
+    args = parser.parse_args()
+    listing = build(args.repo, os.environ.get("GITHUB_TOKEN"))
+    out = pathlib.Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.json").write_text(json.dumps(listing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out / "index.html").write_text(page(listing), encoding="utf-8")
+    count = len(listing["packages"][PACKAGE]["versions"])
+    print(f"Wrote {out / 'index.json'} with {count} version(s)")
+
+
+if __name__ == "__main__":
+    main()
