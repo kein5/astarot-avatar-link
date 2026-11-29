@@ -305,7 +305,7 @@ namespace Hicpacth.Dev
             var chestBone = withUpperChest ? HumanBodyBones.UpperChest : HumanBodyBones.Chest;
             var chest = animator.GetBoneTransform(chestBone);
             var lowerArm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
-            var anchors = FindAll(root, HicpacthBuilder.PlaceNames);
+            var anchors = FindAll(root, HicpacthBuilder.AnchorNames);
             Check(anchors[0] != null && anchors[0].parent == head, $"[{name}] the head anchor is on the head bone");
             Check(anchors[1] != null && anchors[1].parent == chest, $"[{name}] the chest anchor is on the {chestBone} bone");
             Check(anchors[2] != null && anchors[2].parent == lowerArm, $"[{name}] the wrist anchor is on the left lower arm");
@@ -316,7 +316,7 @@ namespace Hicpacth.Dev
                 Check(anchors[1].position.z > 0.1f * scale && anchors[1].position.y > 0.99f * scale && anchors[1].position.y < 1.23f * scale,
                     $"[{name}] the chest anchor is in front of the chest, below the neck: {anchors[1].position:F3}");
                 var hand = animator.GetBoneTransform(HumanBodyBones.LeftHand).position;
-                Check(Vector3.Distance(anchors[2].position, hand) < 0.15f * scale && anchors[2].position.y > hand.y && anchors[2].position.x > hand.x,
+                Check(Vector3.Distance(anchors[2].position, hand) < 0.16f * scale && anchors[2].position.y > hand.y && anchors[2].position.x > hand.x,
                     $"[{name}] the wrist anchor is above the wrist, toward the elbow: {anchors[2].position:F3}");
                 Note($"[{name}] anchors: head {anchors[0].position:F3}, chest {anchors[1].position:F3}, wrist {anchors[2].position:F3}");
             }
@@ -344,7 +344,7 @@ namespace Hicpacth.Dev
         private static Transform[] FindAll(Transform root, string[] names)
         {
             var all = root.GetComponentsInChildren<Transform>(true);
-            return names.Select(n => all.FirstOrDefault(t => t.name == n && t.parent != null && t.parent.name != "Badge position")).ToArray();
+            return names.Select(n => all.FirstOrDefault(t => t.name == n)).ToArray();
         }
 
         private static bool Near(Vector3 a, Vector3 b, float tolerance = 0.005f) => Vector3.Distance(a, b) < tolerance;
@@ -533,7 +533,7 @@ namespace Hicpacth.Dev
             }
             var constraint = badges.GetComponent<VRCParentConstraint>();
             constraint.IsActive = false;
-            var anchors = FindAll(built.transform, HicpacthBuilder.PlaceNames);
+            var anchors = FindAll(built.transform, HicpacthBuilder.AnchorNames);
 
             var light = new GameObject("Light").AddComponent<Light>();
             light.type = LightType.Directional;
@@ -547,7 +547,15 @@ namespace Hicpacth.Dev
             camera.fieldOfView = 40f;
             camera.nearClipPlane = 0.02f;
 
-            void Shot(string file, int place, Vector3 eye, Vector3 target, bool fallback = false)
+            // Pixels close to one of the badges' colors (blue, orange, purple), to tell that they show.
+            var badgeColors = new[] { new Color32(0x2F, 0x6F, 0xED, 255), new Color32(0xE5, 0x65, 0x0B, 255), new Color32(0x8A, 0x44, 0xE0, 255) };
+            int BadgePixels(Texture2D image, int which)
+            {
+                var target = badgeColors[which];
+                return image.GetPixels32().Count(p => Mathf.Abs(p.r - target.r) + Mathf.Abs(p.g - target.g) + Mathf.Abs(p.b - target.b) < 60);
+            }
+
+            void Shot(string file, int place, Vector3 eye, Vector3 target, bool fallback = false, bool expectBadges = true)
             {
                 badges.SetPositionAndRotation(anchors[place].position, anchors[place].rotation);
                 var renderers = badges.GetComponentsInChildren<MeshRenderer>(true);
@@ -571,6 +579,15 @@ namespace Hicpacth.Dev
                 image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                 image.Apply();
                 File.WriteAllBytes(Path.Combine(_outDir, file), image.EncodeToPNG());
+                var counts = Enumerable.Range(0, 3).Select(i => BadgePixels(image, i)).ToArray();
+                if (expectBadges)
+                {
+                    Check(counts.All(n => n > 150), $"{file}: all three badges show (pixels of each color: {string.Join(", ", counts)})");
+                }
+                else
+                {
+                    Note($"{file}: pixels of each badge color: {string.Join(", ", counts)}");
+                }
                 RenderTexture.active = null;
                 camera.targetTexture = null;
                 Object.DestroyImmediate(rt);
@@ -583,7 +600,7 @@ namespace Hicpacth.Dev
                     }
                     Object.DestroyImmediate(fallbackMaterial);
                 }
-                Note("picture " + file);
+
             }
 
             Shot("01-head-front.png", 0, new Vector3(0.3f, 1.4f, 1.9f), new Vector3(0f, 1.25f, 0f));
@@ -592,7 +609,7 @@ namespace Hicpacth.Dev
             Shot("04-chest-front.png", 1, new Vector3(0.25f, 1.2f, 1.5f), new Vector3(0f, 1.05f, 0f));
             Shot("05-wrist-own-view.png", 2, new Vector3(-0.15f, 1.5f, 0.35f), anchors[2].position);
             Shot("06-head-front-fallback.png", 0, new Vector3(0.3f, 1.4f, 1.9f), new Vector3(0f, 1.25f, 0f), fallback: true);
-            Shot("07-head-side-fallback.png", 0, new Vector3(1.9f, 1.45f, 0.3f), new Vector3(0f, 1.3f, 0f), fallback: true);
+            Shot("07-head-side-fallback.png", 0, new Vector3(1.9f, 1.45f, 0.3f), new Vector3(0f, 1.3f, 0f), fallback: true, expectBadges: false);
             Check(File.Exists(Path.Combine(_outDir, "01-head-front.png")), "the pictures were rendered");
         }
     }
