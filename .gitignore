@@ -1,0 +1,13 @@
+# Unity: the development project lives outside the repository (Dev/setup-dev-project.sh), but a
+# project opened here would write these.
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+# Release and listing outputs (.github/workflows).
+/dist/
+/site/
+.DS_Store

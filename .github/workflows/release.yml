@@ -1,0 +1,45 @@
+name: Release the package
+# Run by hand from develop's merge into main. Zips Packages/io.github.kein5.astarot-avatar-link (package.json
+# at the zip's root, as VPM expects) and publishes a GitHub release named after the version in its
+# package.json, with the zip and the package.json. The listing workflow then adds it to the VPM
+# listing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      PACKAGE: io.github.kein5.astarot-avatar-link
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the version
+        id: version
+        run: echo "version=$(jq -r .version "Packages/$PACKAGE/package.json")" >> "$GITHUB_OUTPUT"
+      - name: Refuse a version already released
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::v$VERSION is already released. Raise the version in package.json first."
+            exit 1
+          fi
+      - name: Zip the package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          (cd "Packages/$PACKAGE" && zip -r -X "$GITHUB_WORKSPACE/dist/$PACKAGE-$VERSION.zip" .)
+          cp "Packages/$PACKAGE/package.json" dist/package.json
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "ASTAROT Avatar Link $VERSION" \
+            --notes "See CHANGELOG.md in the package. Install through VCC: https://kein5.github.io/astarot-avatar-link/" \
+            "dist/$PACKAGE-$VERSION.zip" dist/package.json

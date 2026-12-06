@@ -1,0 +1,23 @@
+{
+  "name": "io.github.kein5.astarot-avatar-link",
+  "displayName": "ASTAROT Avatar Link",
+  "version": "0.8.0",
+  "unity": "2022.3",
+  "description": "Shows the state of ASTAROT (translating, text to speech speaking, voice changer) as badges on your VRChat avatar, from the avatar parameters ASTAROT sends over OSC. Experimental, for ASTAROT 0.8.0. Code name: Hicpacth.",
+  "author": {
+    "name": "kein5",
+    "url": "https://github.com/kein5"
+  },
+  "license": "MIT",
+  "documentationUrl": "https://github.com/kein5/astarot-avatar-link#readme",
+  "changelogUrl": "https://github.com/kein5/astarot-avatar-link/blob/develop/Packages/io.github.kein5.astarot-avatar-link/CHANGELOG.md",
+  "licensesUrl": "https://github.com/kein5/astarot-avatar-link/blob/develop/LICENSE",
+  "keywords": ["VRChat", "avatar", "OSC", "ASTAROT", "Modular Avatar"],
+  "vpmDependencies": {
+    "com.vrchat.avatars": ">=3.10.6",
+    "nadena.dev.modular-avatar": ">=1.18.7 <2.0.0-a",
+    "nadena.dev.ndmf": ">=1.14.8 <2.0.0-a"
+  },
+  "legacyFolders": {},
+  "legacyFiles": {}
+}

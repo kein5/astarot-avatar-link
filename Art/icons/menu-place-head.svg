@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Menu: badges above the head. -->
+  <circle cx="128" cy="126" r="38" fill="#FFFFFF"/>
+  <path d="M52 240 C52 196 86 176 128 176 C170 176 204 196 204 240 Z" fill="#FFFFFF"/>
+  <circle cx="128" cy="44" r="26" fill="#A47AF5" stroke="#FFFFFF" stroke-width="8"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Badge: the voice changer is on. Purple disc, white ring, a mask over a sound wave. -->
+  <circle cx="128" cy="128" r="120" fill="#000000" fill-opacity="0.35"/>
+  <circle cx="128" cy="128" r="114" fill="#FFFFFF"/>
+  <circle cx="128" cy="128" r="101" fill="#8A44E0"/>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M46 102 C46 82 82 78 128 92 C174 78 210 82 210 102 C210 142 184 162 158 154 C145 150 138 138 128 138 C118 138 111 150 98 154 C72 162 46 142 46 102 Z M76 114 C80 102 102 100 112 112 C104 124 84 126 76 114 Z M180 114 C176 102 154 100 144 112 C152 124 172 126 180 114 Z"/>
+  <path d="M74 190 q13 -16 27 0 t27 0 t27 0 t27 0" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
