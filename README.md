@@ -15,9 +15,9 @@
 
 <p align="center"><em>All three badges on a test avatar, rendered in Unity with</em> <code>Dev/build-and-check.sh</code></p>
 
-[ASTAROT](https://github.com/kein5/astarot) sends its state to VRChat over OSC. The badges follow the synced avatar parameters, so you and the people around you see the same status.
+[ASTAROT](https://github.com/kein5/astarot) sends its status to VRChat over OSC. The badges use synced avatar parameters so you and the people around you see the same status.
 
-Both this prefab and the avatar link feature introduced in ASTAROT 0.8.0 are **experimental**. Its code name is Hicpacth and its package ID is `io.github.kein5.astarot-avatar-link`.
+The avatar link feature introduced in ASTAROT 0.8.0 and this prefab are both **experimental**. The code name is Hicpacth and the package ID is `io.github.kein5.astarot-avatar-link`.
 
 ## What it shows
 
@@ -27,16 +27,16 @@ Both this prefab and the avatar link feature introduced in ASTAROT 0.8.0 are **e
 | <img src="Art/icons/badge-speaking.svg" width="32" alt=""> Orange, a speaker, pulsing | text to speech is being heard | `ASTAROT/Speaking` |
 | <img src="Art/icons/badge-voice-changer.svg" width="32" alt=""> Purple, a mask over a wave | the voice changer (RVC) is running | `ASTAROT/RVC` |
 
-With the custom shader, the row faces each viewer. Each badge has a fixed spot, so you can tell them apart by position. Check your badges in a mirror or look down at your left wrist if you wear them there.
+The custom shader turns the row of badges to face each viewer. Each badge stays in the same spot in the row, so you can tell them apart by position. To check your own badges, look in a mirror or glance down at your left wrist if you wear them there.
 
 ### Avatar menu
 
-Your avatar's menu gets an **ASTAROT** submenu:
+The prefab adds an **ASTAROT** submenu to your avatar's menu.
 
-- **Show badges**: shows or hides the whole row. On at first.
-- **Badge position**: **Above head** (at first), **Chest** or **Left wrist**.
+- **Show badges** shows or hides the entire row. It's on by default.
+- **Badge position** lets you choose **Above head** (the default), **Chest** or **Left wrist**.
 
-Both are saved with the avatar.
+Both settings are saved with your avatar.
 
 ## What you need
 
@@ -54,7 +54,7 @@ Both are saved with the avatar.
 
 ### VCC or ALCOM (VPM)
 
-1. Open the [VPM listing](https://kein5.github.io/astarot-avatar-link/) and select **Add to VCC**. In VRChat Creator Companion (VCC) or ALCOM, you can also add the repository URL below via **Settings → Packages → Add Repository**. The listing is available from the first release.
+1. Open the [VPM listing](https://kein5.github.io/astarot-avatar-link/) and select **Add to VCC**. The listing is available from the first release. You can also enter the URL below under **Settings → Packages → Add Repository** in VRChat Creator Companion (VCC) or ALCOM.
 
    ```text
    https://kein5.github.io/astarot-avatar-link/index.json
@@ -66,36 +66,36 @@ Both are saved with the avatar.
 
 1. Install the SDK, Modular Avatar and NDMF versions listed above.
 2. Download `io.github.kein5.astarot-avatar-link-<version>.zip` from [Releases](https://github.com/kein5/astarot-avatar-link/releases).
-3. Extract it into your project's `Packages/io.github.kein5.astarot-avatar-link/` folder. Check that `package.json` is directly inside that folder.
+3. Extract the archive into `Packages/io.github.kein5.astarot-avatar-link/` in your project. Make sure `package.json` sits directly in that folder.
 
 ### Add the prefab and upload
 
-1. In the Project window, open `Packages/ASTAROT Avatar Link/Runtime` and drag **ASTAROT Avatar Link.prefab** onto your avatar, so that it is a child of the avatar's root object.
-2. Adjust placement if needed, then upload the avatar as usual.
+1. In the Project window, open `Packages/ASTAROT Avatar Link/Runtime`. Drag **ASTAROT Avatar Link.prefab** onto your avatar's root object to make the prefab a child of that object.
+2. Adjust the badge position if needed, then upload your avatar as usual.
 
-You can leave your existing menu, parameters and animator controller untouched. When the avatar is built, Modular Avatar adds the parameters, the menu and the animator layers, and moves the anchors onto the bones.
+You can leave your existing menu, parameters and animator controller as they are. At build time, Modular Avatar adds the parameters, menu and animator layers and moves the anchors onto the bones.
 
 ### Where the badges go
 
-On the prefab's root, the **ASTAROT Avatar Link Badges** component has two settings:
+Select the prefab's root to find two settings on the **ASTAROT Avatar Link Badges** component.
 
-- **Place automatically** (on at first): when the avatar is built, the badges are placed from its bones and its view position (above the head, in front of the upper chest, above the left wrist) and sized to its height.
-- **Size**: a factor on that size.
+- **Place automatically** is on by default. At build time, the prefab uses the avatar's bones and view position to place the badges above the head, in front of the upper chest and above the left wrist. The badges scale with the avatar's height.
+- **Size** multiplies the badge size by the value you set.
 
-To place them by hand, turn off **Place automatically** and move the objects under `Anchors` (`Above head anchor`, `Chest anchor`, `Left wrist anchor`) to where the middle of the row should be, with the avatar in its usual pose. Each anchor follows its bone (head, torso and left lower arm).
+To place the badges by hand, turn off **Place automatically** and put your avatar in its usual pose. Under `Anchors`, move each object to where you want the center of the row to appear. `Above head anchor` follows the head, `Chest anchor` follows the torso and `Left wrist anchor` follows the left lower arm.
 
-For the torso, the build uses the first available bone in this order: `UpperChest`, `Chest`, `Spine`.
+The build looks for `UpperChest`, `Chest` and `Spine` in that order and uses the first one it finds for the torso.
 
 ## ASTAROT's settings
 
-1. In ASTAROT 0.8.0 or later, open Settings → **Experimental** and turn on **Link with your avatar's parameters**. It is off at first.
-2. Keep **Send the app's state** on. The prefab does not use the other part, **Let the avatar's toggles work ASTAROT**: it has no toggles for it yet.
-3. Keep the names of **Speaking**, **Translating** and **Voice changer** at their defaults (`ASTAROT/Speaking`, `ASTAROT/Translating`, `ASTAROT/RVC`). The prefab listens to these names only.
-4. ASTAROT sends the values to its OSC destination. For VRChat on the same PC, that is `127.0.0.1` and port `9000`, ASTAROT's defaults.
+1. In ASTAROT 0.8.0 or later, open Settings → **Experimental**. Turn on **Link with your avatar's parameters**. It's off by default.
+2. Leave **Send the app's state** on. The prefab doesn't use **Let the avatar's toggles work ASTAROT** because it has no toggles for that feature yet.
+3. Keep the default names for **Speaking**, **Translating** and **Voice changer** (`ASTAROT/Speaking`, `ASTAROT/Translating`, `ASTAROT/RVC`). The prefab recognizes only these names.
+4. ASTAROT sends the values to its configured OSC destination. If VRChat runs on the same PC, use ASTAROT's defaults of `127.0.0.1` on port `9000`.
 
 ### Enable OSC in VRChat
 
-Open the Action Menu → Options → OSC and turn it on. VRChat keeps a list of each avatar's parameters for OSC: after you upload the avatar with this prefab for the first time, choose **Reset Config** there, so that VRChat takes the new parameters.
+Open the Action Menu → Options → OSC and turn on OSC. VRChat keeps a separate list of OSC parameters for each avatar. After you first upload the avatar with this prefab, select **Reset Config** in the same menu to load the new parameters.
 
 ## Parameters
 
@@ -107,31 +107,33 @@ Open the Action Menu → Options → OSC and turn it on. VRChat keeps a list of 
 | `ASTAROT/Badges/Show` | Bool | the menu | Yes | Yes | on |
 | `ASTAROT/Badges/Place` | Int | the menu | Yes | Yes | 0 (0 above the head, 1 chest, 2 left wrist) |
 
-The first three are the names that ASTAROT sends by default ([kein5/astarot#1455](https://github.com/kein5/astarot/pull/1455)). ASTAROT also listens to toggles named `ASTAROT/Toggle/...` and `ASTAROT/Lang/...`; this prefab has none of them.
+The first three rows show the default parameter names ASTAROT sends ([kein5/astarot#1455](https://github.com/kein5/astarot/pull/1455)). ASTAROT also listens for toggles named `ASTAROT/Toggle/...` and `ASTAROT/Lang/...`. This prefab includes neither kind of toggle.
 
 ## How it works
 
-- **The badges.** Three quads with one material and one texture. A badge shows while its object is active, which the FX layers set from its parameter. Their shader turns the row toward the viewer. Where custom shaders are blocked (VRChat's safety settings), VRChat draws its fallback, an unlit transparent quad facing the avatar's front; the same badges are visible from the front.
-- **The places.** Three anchors, each moved onto its bone by Modular Avatar's Bone Proxy. The row follows one of them with a VRChat parent constraint; the **Badge position** parameter sets the constraint's weights.
+- **The badges.** Three quads share one material and one texture. The FX layers use each badge's parameter to activate or deactivate its object. The badge is visible while the object is active. The custom shader turns the row to face each viewer. If VRChat's safety settings block custom shaders, VRChat uses a fallback shader. It draws each badge on an unlit transparent quad facing the avatar's front. From the front, the badges look the same.
+- **The places.** Modular Avatar's Bone Proxy moves each of the three anchors onto its bone. A VRChat parent constraint makes the row follow one anchor at a time. The **Badge position** parameter sets the constraint's weights.
 - **What it adds to the avatar.** Three mesh renderers, one material, one constraint, five FX layers and 12 bits of synced parameters.
 
 ## Status
 
-This is experimental, like the feature in ASTAROT. What has been checked so far, and what has not, is recorded in the pull requests. Report problems in [Issues](https://github.com/kein5/astarot-avatar-link/issues).
+Both the prefab and ASTAROT's avatar link feature are experimental. The pull requests document what we've checked so far and what remains untested. Report problems in [Issues](https://github.com/kein5/astarot-avatar-link/issues).
 
 ## Development
 
-The repository holds the package (`Packages/io.github.kein5.astarot-avatar-link`), a development package that builds and checks its assets (`Dev/io.github.kein5.astarot-avatar-link.dev`), and the icons' sources (`Art`).
+The package is in `Packages/io.github.kein5.astarot-avatar-link`. The development package in `Dev/io.github.kein5.astarot-avatar-link.dev` builds and checks the assets. You'll find the source files for the icons in `Art`.
 
-- `sh Art/render.sh` renders the icons (SVG) into the package's textures. It needs `rsvg-convert`, ImageMagick 7 and the font Noto Sans CJK JP.
-- `sh Dev/setup-dev-project.sh <folder>` creates a Unity project outside the repository with the pinned VRChat SDK, NDMF and Modular Avatar, and with this repository's packages by path. It needs [vrc-get](https://github.com/vrc-get/vrc-get) with the VRChat and bd_ repositories added.
-- `sh Dev/build-and-check.sh <project> <output>` builds the material, meshes, animations, FX controller and prefab from code (`HicpacthBuilder`), then puts the prefab on a test humanoid, builds it with Modular Avatar as for an upload, checks the result (`HicpacthChecks`) and renders pictures of the badges. It needs Unity 2022.3.22f1 with an active license.
+- `sh Art/render.sh` converts the SVG icons into textures for the package. It requires `rsvg-convert`, ImageMagick 7 and the Noto Sans CJK JP font.
+- `sh Dev/setup-dev-project.sh <folder>` creates a Unity project outside the repository. The project uses pinned versions of the VRChat SDK, NDMF and Modular Avatar and references this repository's packages by path. Before running the script, add the VRChat and bd_ repositories to [vrc-get](https://github.com/vrc-get/vrc-get).
+- `sh Dev/build-and-check.sh <project> <output>` requires Unity 2022.3.22f1 with an active license. `HicpacthBuilder` generates the material, meshes, animations, FX controller and prefab from code. The script places the prefab on a test humanoid and runs the same Modular Avatar build used for uploads. `HicpacthChecks` checks the result. The script then renders images of the badges.
 
-Branches: `develop` is the default branch and takes pull requests, merged with merge commits. `main` is for releases only. The **Release the package** workflow publishes a release from the version in `package.json`, and the **VPM listing** workflow publishes `index.json` to GitHub Pages.
+Open pull requests against `develop`, the default branch. We use merge commits for pull requests and reserve `main` for releases.
+
+The **Release the package** workflow publishes a release using the version in `package.json`. The **VPM listing** workflow publishes `index.json` to GitHub Pages.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The ASTAROT icon in the menu comes from ASTAROT (MIT). The translation badge's "文" and "A" are drawn with Noto Sans CJK JP (SIL Open Font License 1.1) and kept as images; no font file is included.
+This project uses the MIT license. See [LICENSE](LICENSE). The menu icon comes from ASTAROT (MIT). The translation badge uses images of "文" and "A" rendered with Noto Sans CJK JP (SIL Open Font License 1.1). The package doesn't include the font file.
 
 VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat Inc.
 
@@ -142,7 +144,7 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
   <img src="Art/icons/astarot-icon-256.png" width="88" height="88" alt="">
 </p>
 <h1 align="center">ASTAROT Avatar Link（日本語）</h1>
-<p align="center">翻訳・読み上げ・ボイスチェンジャーの状態を、VRChatのアバターにバッジで表示します。</p>
+<p align="center">VRChatのアバターに翻訳・読み上げ・ボイスチェンジャーの状態をバッジで表示します。</p>
 <p align="center">
   <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.8.0-2f6fed" alt="Package 0.8.0"></a>
   <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a>
@@ -156,7 +158,7 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 
 [ASTAROT](https://github.com/kein5/astarot)がOSCでVRChatに状態を送ります。バッジは同期されたアバターパラメーターに連動するので、自分にも周りの人にも同じ状態が見えます。
 
-ASTAROT 0.8.0で加わった**実験的機能**です。このPrefabも実験段階です。コードネームはHicpacth、パッケージ名は`io.github.kein5.astarot-avatar-link`です。
+アバターとの連携はASTAROT 0.8.0で加わった**実験的機能**です。このPrefabも実験段階です。コードネームはHicpacthで、パッケージ名は`io.github.kein5.astarot-avatar-link`です。
 
 ## 表示するもの
 
@@ -166,16 +168,18 @@ ASTAROT 0.8.0で加わった**実験的機能**です。このPrefabも実験段
 | <img src="Art/icons/badge-speaking.svg" width="32" alt=""> 橙、スピーカー、脈打つ | テキスト読み上げが聞こえている | `ASTAROT/Speaking` |
 | <img src="Art/icons/badge-voice-changer.svg" width="32" alt=""> 紫、波の上の仮面 | ボイスチェンジャー（RVC）が動いている | `ASTAROT/RVC` |
 
-カスタムシェーダーが有効なときは、横一列のバッジが見る人のほうを向きます。並び順は固定で、位置でも見分けられます。自分のバッジは鏡で確認できます。左手首に置いた場合は、手元でも確認できます。
+カスタムシェーダーが有効なときは、横一列に並んだバッジが見る人のほうを向きます。並び順は固定なので、位置でもバッジを見分けられます。
+
+自分のバッジは鏡で確認できます。左手首に表示している場合は手元でも確認できます。
 
 ### アバターメニュー
 
 アバターのメニューに**ASTAROT**のサブメニューが加わります。
 
-- **Show badges**: 列全体を表示する、または隠します。最初はオンです。
-- **Badge position**: **Above head**（頭の上。最初はここ）、**Chest**（胸）、**Left wrist**（左の手首）から選びます。
+- **Show badges** で列全体の表示と非表示を切り替えます。最初はオンです。
+- **Badge position** で表示する場所を選びます。最初は **Above head**（頭の上）で、**Chest**（胸）や **Left wrist**（左の手首）に変更できます。
 
-どちらもアバターに保存されます。
+どちらの設定もアバターに保存されます。
 
 ## 必要なもの
 
@@ -193,48 +197,52 @@ ASTAROT 0.8.0で加わった**実験的機能**です。このPrefabも実験段
 
 ### VCCまたはALCOMで導入する（VPM）
 
-1. [VPMリスティング](https://kein5.github.io/astarot-avatar-link/)を開き、**Add to VCC** を選びます。VRChat Creator Companion（VCC）またはALCOMの **Settings → Packages → Add Repository** で、次のURLを直接追加することもできます。リスティングは初回リリースから利用できます。
+1. [VPMリスティング](https://kein5.github.io/astarot-avatar-link/)を開いて **Add to VCC** を選びます。リスティングは初回リリースから利用できます。VRChat Creator Companion（VCC）またはALCOMの **Settings → Packages → Add Repository** に次のURLを直接入力しても追加できます。
 
    ```text
    https://kein5.github.io/astarot-avatar-link/index.json
    ```
 
-2. アバターのプロジェクトに **ASTAROT Avatar Link** を追加します。Modular AvatarやNDMFなど、足りない依存パッケージはVCCが一緒に追加します。
+2. アバターのプロジェクトに **ASTAROT Avatar Link** を追加します。Modular AvatarやNDMFなどの依存パッケージが足りない場合は、VCCが一緒に追加します。
 
 ### 手動で導入する
 
-1. 上の表にあるバージョンのSDK、Modular Avatar、NDMFを入れます。
+1. 上の表で指定したバージョンのSDK、Modular Avatar、NDMFをインストールします。
 2. [Releases](https://github.com/kein5/astarot-avatar-link/releases)から `io.github.kein5.astarot-avatar-link-<version>.zip` をダウンロードします。
-3. プロジェクトの `Packages/io.github.kein5.astarot-avatar-link/` に展開します。このフォルダーの直下に `package.json` があることを確認します。
+3. ダウンロードしたファイルをプロジェクトの`Packages/io.github.kein5.astarot-avatar-link/`に展開します。フォルダーの直下に`package.json`があることを確認します。
 
 ### Prefabを配置してアップロードする
 
-1. Projectウィンドウで`Packages/ASTAROT Avatar Link/Runtime`を開き、**ASTAROT Avatar Link.prefab**をアバターにドラッグして、アバターのルートの子にします。
-2. 必要に応じて位置を調整し、いつもどおりアップロードします。
+1. Projectウィンドウで`Packages/ASTAROT Avatar Link/Runtime`を開きます。**ASTAROT Avatar Link.prefab** をアバターのルートにドラッグし、ルートの子として配置します。
+2. 必要に応じて位置を調整してから、いつもどおりアバターをアップロードします。
 
-既存のメニュー、パラメーター、アニメーターコントローラーを直接編集する必要はありません。アバターをビルドするときに、Modular Avatarがパラメーター、メニュー、アニメーターのレイヤーを足し、アンカーをボーンへ移します。
+既存のメニューやパラメーター、アニメーターコントローラーを直接編集する必要はありません。ビルド時にModular Avatarがパラメーターとメニュー、アニメーターのレイヤーを追加します。アンカーもこのときにボーンへ移します。
 
 ### バッジの場所
 
-Prefabのルートにある**ASTAROT Avatar Link Badges**のコンポーネントに、設定が2つあります。
+Prefabのルートにある **ASTAROT Avatar Link Badges** コンポーネントの設定は次の2つです。
 
-- **Place automatically**（最初はオン）: アバターをビルドするときに、ボーンとビューポジションからバッジの場所（頭の上、胸の上のほうの前、左の手首の上）を決め、背の高さに合わせて大きさを決めます。
-- **Size**: その大きさに掛ける倍率です。
+- **Place automatically**（最初はオン）で自動配置を切り替えます。オンにすると、ビルド時にボーンとビューポジションをもとにバッジの位置を決めます。配置先は頭の上、胸の上部の手前、左の手首の上です。大きさはアバターの身長に合わせて調整します。
+- **Size** でバッジの大きさに掛ける倍率を指定します。
 
-自分で置くときは、**Place automatically**をオフにして、`Anchors`の下のオブジェクト（`Above head anchor`、`Chest anchor`、`Left wrist anchor`）を、アバターをいつもの姿勢にした状態で、列の真ん中にしたい場所へ動かします。アンカーはそれぞれのボーン（頭、胴体、左の前腕）に付いて動きます。
+手動で配置するには、**Place automatically** をオフにしてアバターをいつもの姿勢にします。次に`Anchors`の下にある各オブジェクトをバッジの列の中心にしたい場所へ移動します。
 
-胸のアンカーには、`UpperChest`、`Chest`、`Spine` の順で最初に見つかったボーンを使います。
+`Above head anchor`は頭、`Chest anchor`は胴体、`Left wrist anchor`は左の前腕のボーンに付いて動きます。
+
+胸のアンカーには`UpperChest`、`Chest`、`Spine`の順で最初に見つかったボーンを使います。
 
 ## ASTAROTの設定
 
-1. ASTAROT 0.8.0以降で、「設定」→「**実験的機能**」を開き、「**アバターのパラメーターと連携する**」をオンにします。最初はオフです。
-2. 「**アプリの状態を送る**」はオンのままにします。もう1つの「**アバターのトグルでASTAROTを操作する**」は、このPrefabでは使いません。まだそのためのトグルがないためです。
-3. 「**読み上げ中**」「**翻訳中**」「**ボイスチェンジャー**」の名前は既定のまま（`ASTAROT/Speaking`、`ASTAROT/Translating`、`ASTAROT/RVC`）にします。Prefabはこの名前だけを見ます。
-4. ASTAROTは値をOSCの送信先に送ります。同じPCのVRChatなら、ASTAROTの既定の`127.0.0.1`、ポート`9000`です。
+1. ASTAROT 0.8.0以降の「設定」→「**実験的機能**」を開きます。「**アバターのパラメーターと連携する**」をオンにします。最初はオフです。
+2. 「**アプリの状態を送る**」はオンのままにします。このPrefabにはまだ操作用のトグルがないため、もう1つの設定「**アバターのトグルでASTAROTを操作する**」は使いません。
+3. 「**読み上げ中**」「**翻訳中**」「**ボイスチェンジャー**」の名前は既定のままにします。このPrefabが認識する名前は`ASTAROT/Speaking`、`ASTAROT/Translating`、`ASTAROT/RVC`だけです。
+4. ASTAROTはOSCの送信先にパラメーターの値を送ります。同じPCでVRChatを使う場合は、ASTAROTの既定の送信先（`127.0.0.1`のポート`9000`）を使います。
 
 ### VRChatでOSCを有効にする
 
-Action Menu→Options→OSCを開いてオンにします。VRChatはアバターごとに、OSCで受けるパラメーターの一覧を持っています。このPrefabを入れたアバターを初めてアップロードした後は、そこで**Reset Config**を選び、新しいパラメーターを読み込ませます。
+Action Menu → Options → OSCを開いてOSCをオンにします。VRChatはアバターごとにOSCで受け取るパラメーターの一覧を保存しています。
+
+このPrefabを入れたアバターを初めてアップロードしたら、同じメニューで **Reset Config** を選びます。これでVRChatが新しいパラメーターを読み込みます。
 
 ## パラメーター
 
@@ -246,30 +254,34 @@ Action Menu→Options→OSCを開いてオンにします。VRChatはアバタ�
 | `ASTAROT/Badges/Show` | Bool | メニュー | する | する | オン |
 | `ASTAROT/Badges/Place` | Int | メニュー | する | する | 0（0は頭の上、1は胸、2は左の手首） |
 
-上の3つは、ASTAROTが既定で送る名前です（[kein5/astarot#1455](https://github.com/kein5/astarot/pull/1455)）。ASTAROTは`ASTAROT/Toggle/...`と`ASTAROT/Lang/...`という名前のトグルも受けますが、このPrefabにはそのトグルはありません。
+表の最初の3つはASTAROTが既定で送るパラメーターの名前です（[kein5/astarot#1455](https://github.com/kein5/astarot/pull/1455)）。ASTAROTは`ASTAROT/Toggle/...`と`ASTAROT/Lang/...`という名前のトグルも受け付けます。このPrefabにはどちらのトグルもありません。
 
 ## しくみ
 
-- **バッジ**　 板ポリゴン3枚で、マテリアルとテクスチャは1つずつです。バッジは、そのオブジェクトがアクティブな間だけ表示され、アクティブかどうかはFXレイヤーがパラメーターから決めます。シェーダーは列を見ている人のほうへ向けます。カスタムシェーダーが止められているとき（VRChatのSafetyの設定）は、VRChatが代わりのシェーダー（アバターの正面を向く、ライティングなしの半透明の板）で描きます。正面からは同じバッジが見えます。
-- **場所**　 アンカーは3つで、Modular AvatarのBone Proxyがそれぞれをボーンに移します。列はVRChatのParent Constraintで、そのうち1つに付いて動きます。**Badge position**のパラメーターが、コンストレイントの重みを決めます。
-- **アバターに足すもの**　 メッシュレンダラー3つ、マテリアル1つ、コンストレイント1つ、FXレイヤー5つ、同期パラメーター12ビット。
+- **バッジ**　板ポリゴン3枚でマテリアルとテクスチャを1つずつ共有します。FXレイヤーがパラメーターの値に応じて各オブジェクトをアクティブにするかどうかを決めます。バッジが表示されるのはオブジェクトがアクティブな間だけです。カスタムシェーダーを使うと、バッジの列が見る人のほうを向きます。
+
+  VRChatのSafety設定でカスタムシェーダーが無効になると、VRChatは代替シェーダーでバッジを描画します。半透明の板はアバターの正面を向き、ライティングの影響を受けません。正面からは同じバッジが見えます。
+- **場所**　Modular AvatarのBone Proxyが3つのアンカーをそれぞれのボーンに移します。バッジの列はVRChatのParent Constraintでアンカーの1つに付いて動きます。コンストレイントの重みは **Badge position** のパラメーターで決まります。
+- **アバターに足すもの**　メッシュレンダラー3つとマテリアル1つ、コンストレイント1つとFXレイヤー5つを追加します。同期パラメーターは12ビット使います。
 
 ## 状態
 
-ASTAROTの機能と同じく、実験的です。確かめたことと、まだ確かめていないことは、プルリクエストに記録しています。問題は[Issues](https://github.com/kein5/astarot-avatar-link/issues)に報告してください。
+このPrefabもASTAROTのアバター連携機能も実験段階です。プルリクエストには確認したことと未確認のことを記録しています。問題があれば[Issues](https://github.com/kein5/astarot-avatar-link/issues)に報告してください。
 
 ## 開発
 
-リポジトリには、パッケージ（`Packages/io.github.kein5.astarot-avatar-link`）、そのアセットを作って確かめる開発用のパッケージ（`Dev/io.github.kein5.astarot-avatar-link.dev`）、アイコンの元データ（`Art`）があります。
+パッケージは`Packages/io.github.kein5.astarot-avatar-link`にあります。アセットの作成と確認には`Dev/io.github.kein5.astarot-avatar-link.dev`にある開発用パッケージを使います。アイコンの元データの保存先は`Art`です。
 
-- `sh Art/render.sh`は、アイコン（SVG）をパッケージのテクスチャに書き出します。`rsvg-convert`、ImageMagick 7、フォントのNoto Sans CJK JPが要ります。
-- `sh Dev/setup-dev-project.sh <フォルダー>`は、リポジトリの外にUnityのプロジェクトを作ります。版を固定したVRChat SDK、NDMF、Modular Avatarと、このリポジトリのパッケージ（パスで参照）が入ります。[vrc-get](https://github.com/vrc-get/vrc-get)にVRChatとbd_のリポジトリを追加しておきます。
-- `sh Dev/build-and-check.sh <プロジェクト> <出力先>`は、マテリアル、メッシュ、アニメーション、FXのコントローラー、Prefabをコードから作ります（`HicpacthBuilder`）。続けて、Prefabをテスト用の人型アバターに置き、アップロードと同じようにModular Avatarでビルドし、結果を確かめ（`HicpacthChecks`）、バッジの画像を書き出します。ライセンスが有効なUnity 2022.3.22f1が要ります。
+- `sh Art/render.sh`でSVGアイコンをパッケージのテクスチャに書き出します。`rsvg-convert`、ImageMagick 7、フォントのNoto Sans CJK JPが必要です。
+- `sh Dev/setup-dev-project.sh <フォルダー>`でリポジトリの外にUnityプロジェクトを作ります。VRChat SDK・NDMF・Modular Avatarはバージョンを固定し、このリポジトリのパッケージはパスで参照します。あらかじめ[vrc-get](https://github.com/vrc-get/vrc-get)にVRChatとbd_のリポジトリを追加しておきます。
+- `sh Dev/build-and-check.sh <プロジェクト> <出力先>`の実行にはライセンスが有効なUnity 2022.3.22f1が必要です。`HicpacthBuilder`がマテリアル・メッシュ・アニメーション・FXのコントローラー・Prefabをコードから作ります。次にPrefabをテスト用の人型アバターに配置し、アップロード時と同じようにModular Avatarでビルドします。`HicpacthChecks`で結果を確認してからバッジの画像を書き出します。
 
-ブランチ: `develop`が既定のブランチで、プルリクエストを受け、マージコミットでマージします。`main`はリリース専用です。「**Release the package**」のワークフローが`package.json`の版でリリースを作り、「**VPM listing**」のワークフローが`index.json`をGitHub Pagesに公開します。
+プルリクエストの送り先は既定のブランチ`develop`です。マージにはマージコミットを使います。`main`はリリース専用です。
+
+「**Release the package**」ワークフローは`package.json`のバージョンでリリースを作成します。「**VPM listing**」ワークフローは`index.json`をGitHub Pagesに公開します。
 
 ## ライセンス
 
-MITです。[LICENSE](LICENSE)を見てください。メニューのASTAROTのアイコンは、ASTAROT（MIT）のものです。翻訳のバッジの「文」と「A」は、Noto Sans CJK JP（SIL Open Font License 1.1）で描いて画像にしたものです。フォントのファイルは含みません。
+このプロジェクトのライセンスはMITです。詳しくは[LICENSE](LICENSE)をご覧ください。メニューにはASTAROT（MIT）のアイコンを使っています。翻訳バッジの「文」と「A」はNoto Sans CJK JP（SIL Open Font License 1.1）で描いた画像です。フォントファイルは含みません。
 
 VRChatはVRChat Inc.の商標です。このプロジェクトはVRChat Inc.と関係がありません。
