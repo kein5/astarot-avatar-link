@@ -1,15 +1,10 @@
-<a name="en"></a>
-<p align="center">
-  <img src="Art/icons/astarot-icon-256.png" width="88" height="88" alt="">
-</p>
-<h1 align="center">ASTAROT Avatar Link</h1>
-<p align="center">Show translation, text-to-speech and voice changer status on your VRChat avatar.</p>
-<p align="center">
-  <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.8.0-2f6fed" alt="Package 0.8.0"></a>
-  <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16836b" alt="MIT License"></a>
-</p>
+<h1 align="center"><a name="en"></a><picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-horizontal-dark.png"><img src="docs/brand/logo-horizontal-light.png" width="600" alt="ASTAROT Avatar Link"></picture></h1>
+
+<p align="center"><strong>Show translation, text-to-speech and voice changer status on your VRChat avatar.</strong></p>
+
 <p align="center"><a href="#ja">日本語</a> &nbsp;·&nbsp; <a href="#what-you-need">Requirements</a> &nbsp;·&nbsp; <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#astarots-settings">OSC setup</a> &nbsp;·&nbsp; <a href="#parameters">Parameters</a> &nbsp;·&nbsp; <a href="#development">Development</a></p>
+
+<p align="center"> <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.8.0-2f6fed" alt="Package 0.8.0"></a> <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16836b" alt="MIT License"></a> </p>
 
 ![Badges above the head from the front, side and back, on the chest and left wrist, and with the fallback shader](Art/preview.png)
 
@@ -139,18 +134,13 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 
 ---
 
-<a name="ja"></a>
-<p align="center">
-  <img src="Art/icons/astarot-icon-256.png" width="88" height="88" alt="">
-</p>
-<h1 align="center">ASTAROT Avatar Link（日本語）</h1>
-<p align="center">VRChatのアバターに翻訳・読み上げ・ボイスチェンジャーの状態をバッジで表示します。</p>
-<p align="center">
-  <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.8.0-2f6fed" alt="Package 0.8.0"></a>
-  <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16836b" alt="MIT License"></a>
-</p>
+<h1 align="center"><a name="ja"></a><picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-horizontal-dark.png"><img src="docs/brand/logo-horizontal-light.png" width="600" alt="ASTAROT Avatar Link（日本語）"></picture></h1>
+
+<p align="center"><strong>VRChatのアバターに翻訳・読み上げ・ボイスチェンジャーの状態をバッジで表示します。</strong></p>
+
 <p align="center"><a href="#en">English</a> &nbsp;·&nbsp; <a href="#必要なもの">必要なもの</a> &nbsp;·&nbsp; <a href="#導入">導入</a> &nbsp;·&nbsp; <a href="#astarotの設定">OSC設定</a> &nbsp;·&nbsp; <a href="#パラメーター">パラメーター</a> &nbsp;·&nbsp; <a href="#開発">開発</a></p>
+
+<p align="center"> <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.8.0-2f6fed" alt="Package 0.8.0"></a> <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16836b" alt="MIT License"></a> </p>
 
 ![頭の上のバッジを正面・横・後ろから見た様子と、胸・左手首・代替シェーダーでの表示](Art/preview.png)
 
