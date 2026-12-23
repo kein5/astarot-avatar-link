@@ -3,6 +3,11 @@ name: Release the package
 # at the zip's root, as VPM expects) and publishes a GitHub release named after the version in its
 # package.json, with the zip and the package.json. The listing workflow then adds it to the VPM
 # listing.
+#
+# The release is created as a draft with its assets attached, the draft is checked, and only then
+# is it published. This is the flow GitHub recommends for immutable releases: once a release is
+# published, no assets can be added to it. The zip also gets a build provenance attestation, so
+# anyone can check where it was built with `gh attestation verify`.
 on:
   workflow_dispatch:
 permissions:
@@ -12,6 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       PACKAGE: io.github.kein5.astarot-avatar-link
     steps:
@@ -35,11 +42,35 @@ jobs:
           mkdir -p dist
           (cd "Packages/$PACKAGE" && zip -r -X "$GITHUB_WORKSPACE/dist/$PACKAGE-$VERSION.zip" .)
           cp "Packages/$PACKAGE/package.json" dist/package.json
-      - name: Publish the release
+      - name: Attest the zip's build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/${{ env.PACKAGE }}-${{ steps.version.outputs.version }}.zip
+      - name: Create the release as a draft
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "ASTAROT Avatar Link $VERSION" \
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "ASTAROT Avatar Link $VERSION" \
             --notes "See CHANGELOG.md in the package. Install through VCC: https://kein5.github.io/astarot-avatar-link/" \
             "dist/$PACKAGE-$VERSION.zip" dist/package.json
+      - name: Check the draft before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          info="$(gh release view "v$VERSION" --json isDraft,assets)"
+          if [ "$(echo "$info" | jq -r .isDraft)" != "true" ]; then
+            echo "::error::v$VERSION is not a draft; refusing to continue."
+            exit 1
+          fi
+          count="$(echo "$info" | jq '.assets | length')"
+          if [ "$count" -ne 2 ]; then
+            echo "::error::Expected 2 assets on the draft of v$VERSION, found $count."
+            exit 1
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release edit "v$VERSION" --draft=false
