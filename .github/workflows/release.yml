@@ -31,8 +31,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "::error::v$VERSION is already released. Raise the version in package.json first."
+          if draft="$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$draft" = "true" ]; then
+              echo "::error::v$VERSION has a draft release, for example from a run that failed. Check the draft, delete it, and run this workflow again."
+            else
+              echo "::error::v$VERSION is already released. Raise the version in package.json first."
+            fi
             exit 1
           fi
       - name: Zip the package
