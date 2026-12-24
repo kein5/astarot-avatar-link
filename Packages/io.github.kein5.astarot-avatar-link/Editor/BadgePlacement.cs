@@ -102,7 +102,8 @@ namespace Hicpacth.Editor
             var descriptor = avatarRoot.GetComponent<VRCAvatarDescriptor>();
             if (descriptor != null)
             {
-                var eye = height(avatarRoot.TransformPoint(descriptor.ViewPosition));
+                // A distance in the world, so the root's scale is already in it.
+                var eye = descriptor.ViewPosition.y;
                 if (eye > 0.01f)
                 {
                     return eye;
