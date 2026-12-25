@@ -50,6 +50,8 @@ def releases(repo: str, token: str | None) -> list[dict]:
         if not batch:
             return found
         found.extend(batch)
+        if len(batch) < 100:
+            return found
         page += 1
 
 
@@ -66,14 +68,17 @@ def build(repo: str, token: str | None) -> dict:
         manifest = json.loads(fetch(manifest_asset["url"], token, accept="application/octet-stream"))
         if manifest.get("name") != PACKAGE:
             continue
-        zip_name = f"{PACKAGE}-{manifest['version']}.zip"
+        version = manifest.get("version")
+        if not isinstance(version, str) or not version:
+            continue
+        zip_name = f"{PACKAGE}-{version}.zip"
         zip_asset = assets.get(zip_name)
         if zip_asset is None:
             continue
         data = fetch(zip_asset["url"], token, accept="application/octet-stream")
         manifest["url"] = zip_asset["browser_download_url"]
         manifest["zipSHA256"] = hashlib.sha256(data).hexdigest()
-        versions[manifest["version"]] = manifest
+        versions[version] = manifest
     return {
         **LISTING,
         "url": f"https://{owner.lower()}.github.io/{name}/index.json",
