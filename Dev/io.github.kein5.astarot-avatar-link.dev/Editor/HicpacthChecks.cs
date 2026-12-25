@@ -366,8 +366,9 @@ namespace Hicpacth.Dev
             var badges = prefabRoot != null ? prefabRoot.Find(HicpacthBuilder.BadgesPath) : null;
             Check(badges != null && Mathf.Abs(badges.lossyScale.y - scale) < 0.001f, $"[{name}] the row is scaled to the avatar ({(badges != null ? badges.lossyScale.y : 0f):F3} for {scale})");
             var constraint = badges != null ? badges.GetComponent<VRCParentConstraint>() : null;
-            Check(constraint != null && constraint.Sources.Count == 3 && constraint.IsActive, $"[{name}] the row has an active parent constraint with three sources");
-            if (constraint != null && anchors.All(a => a != null))
+            var hasThreeSources = constraint != null && constraint.Sources.Count == 3;
+            Check(hasThreeSources && constraint.IsActive, $"[{name}] the row has an active parent constraint with three sources");
+            if (hasThreeSources && anchors.All(a => a != null))
             {
                 Check(constraint.Sources[0].SourceTransform == anchors[0] && constraint.Sources[1].SourceTransform == anchors[1] && constraint.Sources[2].SourceTransform == anchors[2],
                     $"[{name}] the constraint's sources are the head, chest and wrist anchors, in that order");
@@ -701,13 +702,20 @@ namespace Hicpacth.Dev
             Step();
             Check(badges.gameObject.activeSelf && translating.gameObject.activeSelf, "FX: Show badges on shows the row again with its badges (" + State() + ")");
 
-            for (var i = HicpacthBuilder.PlaceNames.Length - 1; i >= 0; i--)
+            if (constraint == null || constraint.Sources.Count != 3)
             {
-                animator.SetInteger(HicpacthBuilder.Place, i);
-                Step();
-                var weights = Enumerable.Range(0, 3).Select(j => constraint.Sources[j].Weight).ToArray();
-                Check(Enumerable.Range(0, 3).All(j => Mathf.Approximately(weights[j], i == j ? 1f : 0f)),
-                    $"FX: Place {i} ({HicpacthBuilder.PlaceNames[i]}) sets the constraint's weights to {string.Join(", ", weights.Select(w => w.ToString("F0")))}");
+                Fail($"[{built.name}] FX: cannot check badge position without three constraint sources");
+            }
+            else
+            {
+                for (var i = HicpacthBuilder.PlaceNames.Length - 1; i >= 0; i--)
+                {
+                    animator.SetInteger(HicpacthBuilder.Place, i);
+                    Step();
+                    var weights = Enumerable.Range(0, 3).Select(j => constraint.Sources[j].Weight).ToArray();
+                    Check(Enumerable.Range(0, 3).All(j => Mathf.Approximately(weights[j], i == j ? 1f : 0f)),
+                        $"FX: Place {i} ({HicpacthBuilder.PlaceNames[i]}) sets the constraint's weights to {string.Join(", ", weights.Select(w => w.ToString("F0")))}");
+                }
             }
 
             animator.SetBool(HicpacthBuilder.Translating, false);
@@ -728,14 +736,22 @@ namespace Hicpacth.Dev
             }
             var prefabRoot = built.transform.Find("ASTAROT Avatar Link");
             var badges = prefabRoot.Find(HicpacthBuilder.BadgesPath);
+            var anchors = FindAll(built.transform, HicpacthBuilder.AnchorNames);
+            if (anchors.Any(anchor => anchor == null))
+            {
+                Note("skipping pictures because a badge anchor is missing");
+                return;
+            }
             badges.gameObject.SetActive(true);
             foreach (Transform badge in badges)
             {
                 badge.gameObject.SetActive(true);
             }
             var constraint = badges.GetComponent<VRCParentConstraint>();
-            constraint.IsActive = false;
-            var anchors = FindAll(built.transform, HicpacthBuilder.AnchorNames);
+            if (constraint != null)
+            {
+                constraint.IsActive = false;
+            }
 
             var light = new GameObject("Light").AddComponent<Light>();
             light.type = LightType.Directional;
