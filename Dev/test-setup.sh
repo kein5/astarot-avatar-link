@@ -5,6 +5,16 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/repo/Dev" "$work/bin"
 cp Dev/setup-dev-project.sh "$work/repo/Dev/"
+mkdir -p "$work/existing/Packages"
+echo original > "$work/existing/Packages/manifest.json"
+if PATH="$work/bin" /bin/sh "$work/repo/Dev/setup-dev-project.sh" "$work/existing" 2>"$work/error.log"; then
+  echo "Setup succeeded without vrc-get" >&2
+  exit 1
+fi
+grep -F 'Install vrc-get' "$work/error.log"
+grep -Fx original "$work/existing/Packages/manifest.json"
+test ! -e "$work/existing/ProjectSettings"
+
 printf '#!/bin/sh\nexit 0\n' > "$work/bin/vrc-get"
 chmod +x "$work/bin/vrc-get"
 export PATH="$work/bin:$PATH"

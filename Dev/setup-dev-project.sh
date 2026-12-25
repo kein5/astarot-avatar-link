@@ -12,6 +12,10 @@
 # repositories added. Unity 2022.3.22f1 opens it.
 set -eu
 project=${1:?usage: setup-dev-project.sh <project folder>}
+if ! command -v vrc-get >/dev/null 2>&1; then
+  echo "Install vrc-get and add it to PATH before creating the Unity project." >&2
+  exit 1
+fi
 unset CDPATH
 repo=$(cd -P "$(dirname "$0")/.." && pwd -P)
 mkdir -p "$project"
