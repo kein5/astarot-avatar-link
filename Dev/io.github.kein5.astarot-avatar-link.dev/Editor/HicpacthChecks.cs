@@ -134,6 +134,10 @@ namespace Hicpacth.Dev
             if (parameters != null)
             {
                 Check(parameters.parameters.Count == expected.Count, $"MA Parameters declares {expected.Count} parameters (found {parameters.parameters.Count})");
+                foreach (var missing in expected.Keys.Except(parameters.parameters.Select(p => p.nameOrPrefix)))
+                {
+                    Fail($"MA Parameters is missing {missing}");
+                }
                 foreach (var p in parameters.parameters)
                 {
                     var known = expected.TryGetValue(p.nameOrPrefix, out var e);
