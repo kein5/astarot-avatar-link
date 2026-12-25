@@ -21,7 +21,7 @@ jobs:
           git -c http.extraHeader="Authorization: Basic $auth" fetch --no-tags \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$BASE_SHA" "$HEAD_SHA"
           git checkout --detach "$HEAD_SHA"
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.11.14
           install_args: cocogitto
