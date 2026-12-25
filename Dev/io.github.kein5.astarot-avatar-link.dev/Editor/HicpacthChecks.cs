@@ -68,14 +68,17 @@ namespace Hicpacth.Dev
             }
             CheckPrefab(prefab);
 
-            // Five avatars: reference size with an upper chest, 1.5x without an upper chest,
-            // scaled root, moved and rotated in the scene, and manual placement with custom size.
+            // Avatars covering sizing, chest fallbacks, scene pose, manual mode, non-humanoid
+            // fallback, and merging into an existing Write Defaults On avatar.
             var built = BuildAndCheck(prefab, "Reference", 1f, withUpperChest: true, keepBuilt: true);
             BuildAndCheck(prefab, "Tall, no upper chest", 1.5f, withUpperChest: false);
             BuildAndCheck(prefab, "Scaled root", 1f, withUpperChest: true, rootScale: 0.8f);
             BuildAndCheck(prefab, "Moved and rotated", 1f, withUpperChest: true,
                 rootPosition: new Vector3(2.5f, 0.5f, -1.5f), rootRotation: Quaternion.Euler(0f, 135f, 0f));
             CheckManualPlacement(prefab);
+            CheckFallbacks(prefab);
+            CheckNonHumanoid(prefab);
+            CheckWriteDefaultsOnMerge(prefab);
             if (built != null)
             {
                 CheckAnimator(built);
@@ -200,7 +203,7 @@ namespace Hicpacth.Dev
         /// then gets <paramref name="rootPosition"/>, <paramref name="rootRotation"/> and
         /// <paramref name="rootScale"/>, to match an avatar placed and resized in a scene.
         /// </summary>
-        private static GameObject MakeAvatar(string name, float scale, bool withUpperChest, float rootScale, Vector3 rootPosition, Quaternion rootRotation)
+        private static GameObject MakeAvatar(string name, float scale, bool withUpperChest, float rootScale, Vector3 rootPosition, Quaternion rootRotation, bool withChest = true)
         {
             var root = new GameObject(name);
             var armature = new GameObject("Armature");
@@ -208,14 +211,19 @@ namespace Hicpacth.Dev
             var bones = new Dictionary<HumanBodyBones, Transform>();
             foreach (var (bone, parent, position) in Skeleton)
             {
-                if (bone == HumanBodyBones.UpperChest && !withUpperChest)
+                if ((bone == HumanBodyBones.UpperChest && (!withUpperChest || !withChest))
+                    || (bone == HumanBodyBones.Chest && !withChest))
                 {
                     continue;
                 }
                 var actualParent = parent;
-                if (actualParent == HumanBodyBones.UpperChest && !withUpperChest)
+                if (actualParent == HumanBodyBones.UpperChest && (!withUpperChest || !withChest))
                 {
                     actualParent = HumanBodyBones.Chest;
+                }
+                if (actualParent == HumanBodyBones.Chest && !withChest)
+                {
+                    actualParent = HumanBodyBones.Spine;
                 }
                 var go = new GameObject(bone.ToString());
                 go.transform.SetParent(actualParent == HumanBodyBones.LastBone ? armature.transform : bones[actualParent], true);
@@ -234,7 +242,7 @@ namespace Hicpacth.Dev
                 shape.transform.localScale = size * scale;
             }
             Shape(PrimitiveType.Sphere, HumanBodyBones.Head, new Vector3(0f, 1.3f, 0f), new Vector3(0.22f, 0.24f, 0.22f));
-            Shape(PrimitiveType.Capsule, HumanBodyBones.Chest, new Vector3(0f, 0.98f, 0f), new Vector3(0.26f, 0.2f, 0.17f));
+            Shape(PrimitiveType.Capsule, withChest ? HumanBodyBones.Chest : HumanBodyBones.Spine, new Vector3(0f, 0.98f, 0f), new Vector3(0.26f, 0.2f, 0.17f));
             Shape(PrimitiveType.Capsule, HumanBodyBones.Hips, new Vector3(0f, 0.6f, 0f), new Vector3(0.2f, 0.36f, 0.15f));
             Shape(PrimitiveType.Cube, HumanBodyBones.LeftUpperArm, new Vector3(-0.36f, 1.14f, 0f), new Vector3(0.46f, 0.06f, 0.06f));
             Shape(PrimitiveType.Cube, HumanBodyBones.RightUpperArm, new Vector3(0.36f, 1.14f, 0f), new Vector3(0.46f, 0.06f, 0.06f));
@@ -396,6 +404,127 @@ namespace Hicpacth.Dev
                 $"[{name}] the row uses the manual size factor ({(badges != null ? badges.lossyScale.y : 0f):F3} for 1.5)");
 
             Object.DestroyImmediate(built);
+        }
+
+        private static void CheckFallbacks(GameObject prefab)
+        {
+            const string name = "Spine-only, zero view position";
+            var avatar = MakeAvatar(name, 1f, withUpperChest: false, rootScale: 1f, Vector3.zero, Quaternion.identity, withChest: false);
+            avatar.GetComponent<VRCAvatarDescriptor>().ViewPosition = Vector3.zero;
+            PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
+
+            var built = Object.Instantiate(avatar);
+            built.name = name + " (built)";
+            avatar.SetActive(false);
+            AvatarProcessor.ProcessAvatar(built);
+            var animator = built.GetComponent<Animator>();
+
+            var anchors = FindAll(built.transform, HicpacthBuilder.AnchorNames);
+            var spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            Check(anchors[1] != null && anchors[1].parent == spine,
+                $"[{name}] the chest anchor falls back to Spine when UpperChest and Chest are absent");
+
+            var expectedEye = 1.23f * 1.08f;
+            var expectedScale = expectedEye / 1.25f;
+            var expectedHead = new Vector3(0f, expectedEye + 0.24f * expectedScale, 0f);
+            Check(anchors[0] != null && Near(anchors[0].position, expectedHead),
+                $"[{name}] zero ViewPosition falls back to head height × 1.08 ({anchors[0]?.position:F3})");
+            var prefabRoot = built.transform.Find("ASTAROT Avatar Link");
+            var badges = prefabRoot != null ? prefabRoot.Find(HicpacthBuilder.BadgesPath) : null;
+            Check(badges != null && Mathf.Abs(badges.lossyScale.y - expectedScale) < 0.001f,
+                $"[{name}] the row scales to the fallback eye height ({(badges != null ? badges.lossyScale.y : 0f):F3} for {expectedScale:F3})");
+
+            Object.DestroyImmediate(built);
+        }
+
+        private static void CheckNonHumanoid(GameObject prefab)
+        {
+            const string name = "Non-humanoid";
+            var avatar = new GameObject(name);
+            avatar.AddComponent<Animator>();
+            avatar.AddComponent<VRCAvatarDescriptor>();
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
+            instance.GetComponent<HicpacthBadges>().size = 1.25f;
+
+            var built = Object.Instantiate(avatar);
+            built.name = name + " (built)";
+            avatar.SetActive(false);
+            AvatarProcessor.ProcessAvatar(built);
+
+            Check(built.GetComponentsInChildren<HicpacthBadges>(true).Length == 0,
+                $"[{name}] the editor-only marker is gone after the build");
+            Check(built.GetComponentsInChildren<AvatarTagComponent>(true).Length == 0,
+                $"[{name}] no Modular Avatar component is left after the build");
+            var anchors = FindAll(built.transform, HicpacthBuilder.AnchorNames);
+            Check(anchors.All(a => a != null), $"[{name}] all three anchors remain on the built avatar");
+            var prefabRoot = built.transform.Find("ASTAROT Avatar Link");
+            var badges = prefabRoot != null ? prefabRoot.Find(HicpacthBuilder.BadgesPath) : null;
+            Check(badges != null && Mathf.Abs(badges.lossyScale.y - 1.25f) < 0.001f,
+                $"[{name}] the row uses the configured size factor ({(badges != null ? badges.lossyScale.y : 0f):F3} for 1.25)");
+
+            Object.DestroyImmediate(built);
+        }
+
+        private static void CheckWriteDefaultsOnMerge(GameObject prefab)
+        {
+            const string name = "Existing WD On avatar";
+            var avatar = MakeAvatar(name, 1f, withUpperChest: true, rootScale: 1f, Vector3.zero, Quaternion.identity);
+            var descriptor = avatar.GetComponent<VRCAvatarDescriptor>();
+
+            var existingFx = new AnimatorController { name = "ExistingFX" };
+            var baseMachine = new AnimatorStateMachine { name = "ExistingLayer" };
+            var idle = baseMachine.AddState("Idle");
+            idle.writeDefaultValues = true;
+            existingFx.AddLayer(new AnimatorControllerLayer { name = "ExistingLayer", stateMachine = baseMachine, defaultWeight = 1f });
+            descriptor.customizeAnimationLayers = true;
+            descriptor.baseAnimationLayers = new[]
+            {
+                new VRCAvatarDescriptor.CustomAnimLayer
+                {
+                    type = VRCAvatarDescriptor.AnimLayerType.FX,
+                    isDefault = false,
+                    animatorController = existingFx,
+                },
+            };
+
+            var existingParams = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            existingParams.parameters = new[]
+            {
+                new VRCExpressionParameters.Parameter { name = "UserCustom", valueType = VRCExpressionParameters.ValueType.Bool, networkSynced = true, saved = true },
+            };
+            descriptor.customExpressions = true;
+            descriptor.expressionParameters = existingParams;
+
+            var existingMenu = ScriptableObject.CreateInstance<VRCExpressionsMenu>();
+            existingMenu.controls = new List<VRCExpressionsMenu.Control>
+            {
+                new VRCExpressionsMenu.Control { name = "UserToggle", type = VRCExpressionsMenu.Control.ControlType.Toggle, parameter = new VRCExpressionsMenu.Control.Parameter { name = "UserCustom" }, value = 1f },
+            };
+            descriptor.expressionsMenu = existingMenu;
+
+            PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
+            var built = Object.Instantiate(avatar);
+            built.name = name + " (built)";
+            avatar.SetActive(false);
+            AvatarProcessor.ProcessAvatar(built);
+
+            var builtDescriptor = built.GetComponent<VRCAvatarDescriptor>();
+            Check(builtDescriptor.expressionParameters.parameters.Any(p => p.name == "UserCustom"),
+                $"[{name}] existing expression parameters are preserved");
+            Check(builtDescriptor.expressionsMenu.controls.Any(c => c.name == "UserToggle"),
+                $"[{name}] existing menu controls are preserved");
+            var mergedFx = builtDescriptor.baseAnimationLayers.First(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController as AnimatorController;
+            var ours = mergedFx != null ? mergedFx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray() : new AnimatorControllerLayer[0];
+            Check(mergedFx != null && mergedFx.layers.Any(l => l.name == "ExistingLayer") && ours.Length == 5,
+                $"[{name}] existing FX layer is kept alongside the five ASTAROT Badges layers");
+            Check(ours.Length == 5 && ours.SelectMany(l => l.stateMachine.states).All(s => s.state.writeDefaultValues),
+                $"[{name}] merged ASTAROT Badges states match the avatar's Write Defaults On");
+            CheckAnimator(built);
+
+            Object.DestroyImmediate(built);
+            Object.DestroyImmediate(existingFx);
+            Object.DestroyImmediate(existingParams);
+            Object.DestroyImmediate(existingMenu);
         }
 
         private static Transform[] FindAll(Transform root, string[] names)
