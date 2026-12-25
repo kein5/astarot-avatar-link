@@ -19,6 +19,7 @@ import os
 import pathlib
 import re
 import tempfile
+import urllib.parse
 import urllib.request
 
 PACKAGE = "io.github.kein5.astarot-avatar-link"
@@ -64,6 +65,19 @@ def download_asset(asset: dict, token: str | None) -> bytes:
     return data
 
 
+def valid_download_url(url: object) -> bool:
+    if not isinstance(url, str) or any(c.isspace() or not c.isprintable() for c in url):
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        return (
+            parsed.scheme == "https" and bool(parsed.hostname)
+            and parsed.port != 0 and bool(parsed.path.strip("/"))
+        )
+    except ValueError:
+        return False
+
+
 def build(repo: str, token: str | None) -> dict:
     owner, name = repo.split("/", 1)
     versions: dict[str, dict] = {}
@@ -90,8 +104,11 @@ def build(repo: str, token: str | None) -> dict:
         zip_asset = assets.get(zip_name)
         if zip_asset is None:
             continue
+        url = zip_asset.get("browser_download_url")
+        if not valid_download_url(url):
+            raise ValueError(f"Invalid download URL for {zip_name}")
         data = download_asset(zip_asset, token)
-        manifest["url"] = zip_asset["browser_download_url"]
+        manifest["url"] = url
         manifest["zipSHA256"] = hashlib.sha256(data).hexdigest()
         versions[version] = manifest
     return {

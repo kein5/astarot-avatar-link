@@ -239,6 +239,28 @@ class BuildTest(unittest.TestCase):
                 build_listing.build("owner/repo", None)
             self.assertIn(asset, str(error.exception))
 
+    def test_build_rejects_unusable_zip_links_before_downloading_the_archive(self) -> None:
+        package = build_listing.PACKAGE
+        manifest = json.dumps({"name": package, "version": "1.0.0"}).encode()
+        archive = f"{package}-1.0.0.zip"
+        for url in (
+            None, "", 42, "/relative.zip", "https:///missing-host", "https://dl.test/a b.zip",
+            "https://dl.test:abc/file.zip", "https://[bad/file.zip", "https://dl.test/", "http://dl.test/file.zip",
+        ):
+            with self.subTest(url=url):
+                release = {"assets": [
+                    {"name": "package.json", "url": "manifest"},
+                    {"name": archive, "url": "archive", "browser_download_url": url},
+                ]}
+                with (
+                    mock.patch.object(build_listing, "releases", return_value=[release]),
+                    mock.patch.object(build_listing, "fetch", return_value=manifest) as fetch,
+                    self.assertRaises(ValueError) as error,
+                ):
+                    build_listing.build("owner/repo", None)
+                self.assertIn(archive, str(error.exception))
+                fetch.assert_called_once_with("manifest", None, accept="application/octet-stream")
+
     def test_build_rejects_malformed_asset_lists_on_published_releases(self) -> None:
         for release in ({}, {"assets": {}}, {"assets": None}, {"assets": [None]},
                         {"assets": [{}]}, {"assets": [{"name": None}]}, {"assets": [{"name": ""}]}):
