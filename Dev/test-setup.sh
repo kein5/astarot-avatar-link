@@ -5,6 +5,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/repo/Dev" "$work/bin"
 cp Dev/setup-dev-project.sh "$work/repo/Dev/"
+cp Dev/build-and-check.sh "$work/"
 mkdir -p "$work/existing/Packages"
 echo original > "$work/existing/Packages/manifest.json"
 if PATH="$work/bin" /bin/sh "$work/repo/Dev/setup-dev-project.sh" "$work/existing" 2>"$work/error.log"; then
@@ -57,3 +58,23 @@ if sh "$invalid/Dev/setup-dev-project.sh" invalid-project 2>error.log; then
 fi
 grep -F 'control characters' error.log
 test ! -e invalid-project
+
+cat > "$work/bin/unity" <<'SH'
+#!/bin/sh
+set -eu
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -logFile) touch "$2" ;;
+    -hicpacthOut) touch "$2/report.md" ;;
+  esac
+  shift
+done
+SH
+chmod +x "$work/bin/unity"
+out=$'check results\n'
+mkdir "check results"
+UNITY="$work/bin/unity" sh "$work/build-and-check.sh" project "$out"
+for file in build.log checks.log report.md; do
+  test -f "$out/$file"
+  test ! -e "check results/$file"
+done
