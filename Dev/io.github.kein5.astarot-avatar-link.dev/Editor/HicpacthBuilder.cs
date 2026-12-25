@@ -151,6 +151,10 @@ namespace Hicpacth.Dev
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.SaveAndReimport();
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) == null)
+            {
+                throw new System.InvalidOperationException("Could not load texture after reimport: " + path);
+            }
         }
 
         private static T SaveAsset<T>(T asset, string path) where T : Object
