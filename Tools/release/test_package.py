@@ -292,3 +292,37 @@ class PackageTest(unittest.TestCase):
                     (f"Sources.source{i}.Weight", "1" if i == selected else "0")
                     for i in range(3)
                 ])
+
+    def test_badge_renderers_use_the_matching_mesh_and_shared_material(self):
+        runtime = PACKAGE / "Runtime"
+        prefab = (runtime / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
+        material = self.read_guid(runtime / "Materials/Badge.mat.meta")
+        meshes = {
+            "Translating": "Badge-Translating",
+            "Speaking": "Badge-Speaking",
+            "Voice changer": "Badge-VoiceChanger",
+        }
+        objects = {}
+        filters = {}
+        renderers = {}
+        for block in prefab.split("--- !u!")[1:]:
+            header, body = block.split("\n", 1)
+            kind, file_id = header.split(" &")
+            if kind == "1":
+                objects[file_id] = body
+            elif kind in ("33", "23"):
+                owner = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body)[1]
+                components = filters if kind == "33" else renderers
+                self.assertNotIn(owner, components)
+                components[owner] = body
+
+        self.assertCountEqual(filters, renderers)
+        names = {owner: re.search(r"^  m_Name: (.+)$", objects[owner], re.MULTILINE)[1] for owner in filters}
+        self.assertCountEqual(names.values(), meshes)
+        for owner, name in names.items():
+            with self.subTest(badge=name):
+                mesh = self.read_guid(runtime / "Meshes" / f"{meshes[name]}.asset.meta")
+                self.assertIn(f"m_Mesh: {{fileID: 4300000, guid: {mesh},", filters[owner])
+                self.assertIn(f"m_Materials:\n  - {{fileID: 2100000, guid: {material},", renderers[owner])
+                self.assertIn("\n  m_Enabled: 1\n", renderers[owner])
+                self.assertIn("\n  m_IsActive: 0\n", objects[owner])
