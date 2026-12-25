@@ -68,12 +68,14 @@ namespace Hicpacth.Dev
             }
             CheckPrefab(prefab);
 
-            // Three avatars: one with an upper chest at the reference size, one without an upper
-            // chest at 1.5 times the size, to see the fitting and the chest bone's fallback, and
-            // one made smaller with its root's scale, as people often resize an avatar.
-            var built = BuildAndCheck(prefab, "Reference", 1f, withUpperChest: true);
+            // Five avatars: reference size with an upper chest, 1.5x without an upper chest,
+            // scaled root, moved and rotated in the scene, and manual placement with custom size.
+            var built = BuildAndCheck(prefab, "Reference", 1f, withUpperChest: true, keepBuilt: true);
             BuildAndCheck(prefab, "Tall, no upper chest", 1.5f, withUpperChest: false);
             BuildAndCheck(prefab, "Scaled root", 1f, withUpperChest: true, rootScale: 0.8f);
+            BuildAndCheck(prefab, "Moved and rotated", 1f, withUpperChest: true,
+                rootPosition: new Vector3(2.5f, 0.5f, -1.5f), rootRotation: Quaternion.Euler(0f, 135f, 0f));
+            CheckManualPlacement(prefab);
             if (built != null)
             {
                 CheckAnimator(built);
@@ -195,9 +197,10 @@ namespace Hicpacth.Dev
         /// <summary>
         /// A humanoid of about 1.38 m (eyes at 1.25 m) times <paramref name="scale"/>, in a T pose,
         /// with simple shapes for a body so that the pictures show where the badges are. The root
-        /// then gets <paramref name="rootScale"/>, which scales the finished avatar.
+        /// then gets <paramref name="rootPosition"/>, <paramref name="rootRotation"/> and
+        /// <paramref name="rootScale"/>, to match an avatar placed and resized in a scene.
         /// </summary>
-        private static GameObject MakeAvatar(string name, float scale, bool withUpperChest, float rootScale)
+        private static GameObject MakeAvatar(string name, float scale, bool withUpperChest, float rootScale, Vector3 rootPosition, Quaternion rootRotation)
         {
             var root = new GameObject(name);
             var armature = new GameObject("Armature");
@@ -268,6 +271,7 @@ namespace Hicpacth.Dev
             animator.avatar = avatar;
             Check(avatar.isValid && avatar.isHuman, $"[{name}] the test avatar is a valid humanoid");
 
+            root.transform.SetPositionAndRotation(rootPosition, rootRotation);
             root.transform.localScale = Vector3.one * rootScale;
             // The view position is a distance in the world, so it includes the root's scale.
             var descriptor = root.AddComponent<VRCAvatarDescriptor>();
@@ -277,9 +281,17 @@ namespace Hicpacth.Dev
 
         // ---- Building ----
 
-        private static GameObject BuildAndCheck(GameObject prefab, string name, float scale, bool withUpperChest, float rootScale = 1f)
+        private static GameObject BuildAndCheck(
+            GameObject prefab,
+            string name,
+            float scale,
+            bool withUpperChest,
+            float rootScale = 1f,
+            Vector3 rootPosition = default,
+            Quaternion? rootRotation = null,
+            bool keepBuilt = false)
         {
-            var avatar = MakeAvatar(name, scale, withUpperChest, rootScale);
+            var avatar = MakeAvatar(name, scale, withUpperChest, rootScale, rootPosition, rootRotation ?? Quaternion.identity);
             scale *= rootScale;
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
             Check(instance != null, $"[{name}] the prefab drops onto the avatar's root");
@@ -318,12 +330,17 @@ namespace Hicpacth.Dev
             if (anchors.All(a => a != null))
             {
                 var eye = 1.25f * scale;
-                Check(Near(anchors[0].position, new Vector3(0f, eye + 0.24f * scale, 0f)), $"[{name}] the head anchor is 0.24 × size above the eyes, over the head: {anchors[0].position:F3}");
-                Check(anchors[1].position.z > 0.1f * scale && anchors[1].position.y > 0.99f * scale && anchors[1].position.y < 1.23f * scale,
-                    $"[{name}] the chest anchor is in front of the chest, below the neck: {anchors[1].position:F3}");
+                var expectedHead = root.position + root.up * (eye + 0.24f * scale);
+                Check(Near(anchors[0].position, expectedHead), $"[{name}] the head anchor is 0.24 × size above the eyes, over the head: {anchors[0].position:F3}");
+                var neck = animator.GetBoneTransform(HumanBodyBones.Neck).position;
+                var expectedChest = Vector3.Lerp(chest.position, neck, 0.3f) + root.forward * (0.17f * scale);
+                Check(Near(anchors[1].position, expectedChest), $"[{name}] the chest anchor is in front of the chest, 30% toward the neck: {anchors[1].position:F3}");
                 var hand = animator.GetBoneTransform(HumanBodyBones.LeftHand).position;
-                Check(Vector3.Distance(anchors[2].position, hand) < 0.16f * scale && anchors[2].position.y > hand.y && anchors[2].position.x > hand.x,
-                    $"[{name}] the wrist anchor is above the wrist, toward the elbow: {anchors[2].position:F3}");
+                var towardElbow = (lowerArm.position - hand).normalized;
+                var expectedWrist = hand + towardElbow * (0.07f * scale) + root.up * (0.1f * scale);
+                Check(Near(anchors[2].position, expectedWrist), $"[{name}] the wrist anchor is above the wrist, toward the elbow: {anchors[2].position:F3}");
+                Check(anchors.All(a => Quaternion.Angle(a.rotation, root.rotation) < 0.1f),
+                    $"[{name}] every anchor keeps the avatar's orientation");
                 Note($"[{name}] anchors: head {anchors[0].position:F3}, chest {anchors[1].position:F3}, wrist {anchors[2].position:F3}");
             }
 
@@ -339,12 +356,46 @@ namespace Hicpacth.Dev
                     $"[{name}] the row follows the head anchor at first");
             }
 
-            if (Mathf.Approximately(scale, 1f))
+            if (keepBuilt)
             {
                 return built;
             }
             Object.DestroyImmediate(built);
             return null;
+        }
+
+        private static void CheckManualPlacement(GameObject prefab)
+        {
+            const string name = "Manual placement";
+            var avatar = MakeAvatar(name, 1f, withUpperChest: true, rootScale: 1f, Vector3.zero, Quaternion.identity);
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
+            var marker = instance.GetComponent<HicpacthBadges>();
+            marker.placeAutomatically = false;
+            marker.size = 1.5f;
+            var customHeadPosition = new Vector3(0.12f, 1.62f, 0.08f);
+            var customHeadRotation = Quaternion.Euler(0f, 30f, 0f);
+            marker.anchorHead.SetPositionAndRotation(customHeadPosition, customHeadRotation);
+
+            var built = Object.Instantiate(avatar);
+            built.name = name + " (built)";
+            avatar.SetActive(false);
+            AvatarProcessor.ProcessAvatar(built);
+            var root = built.transform;
+            var animator = built.GetComponent<Animator>();
+
+            var anchors = FindAll(root, HicpacthBuilder.AnchorNames);
+            Check(anchors[0] != null && anchors[0].parent == animator.GetBoneTransform(HumanBodyBones.Head),
+                $"[{name}] the head anchor is on the head bone");
+            Check(anchors[1] != null && anchors[1].parent == animator.GetBoneTransform(HumanBodyBones.UpperChest),
+                $"[{name}] the chest anchor is on the UpperChest bone");
+            Check(anchors[0] != null && Near(anchors[0].position, customHeadPosition) && Quaternion.Angle(anchors[0].rotation, customHeadRotation) < 0.1f,
+                $"[{name}] a hand-placed head anchor keeps its position and rotation");
+            var prefabRoot = root.Find("ASTAROT Avatar Link");
+            var badges = prefabRoot != null ? prefabRoot.Find(HicpacthBuilder.BadgesPath) : null;
+            Check(badges != null && Mathf.Abs(badges.lossyScale.y - 1.5f) < 0.001f,
+                $"[{name}] the row uses the manual size factor ({(badges != null ? badges.lossyScale.y : 0f):F3} for 1.5)");
+
+            Object.DestroyImmediate(built);
         }
 
         private static Transform[] FindAll(Transform root, string[] names)
