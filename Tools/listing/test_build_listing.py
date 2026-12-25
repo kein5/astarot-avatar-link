@@ -166,6 +166,18 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(versions["0.8.0"]["url"], "https://dl.test/0.8.0.zip")
         self.assertEqual(versions["0.8.0"]["zipSHA256"], hashlib.sha256(zip_bytes).hexdigest())
 
+    def test_releases_accepts_an_empty_array(self) -> None:
+        with mock.patch.object(build_listing, "fetch", return_value=b"[]"):
+            self.assertEqual(build_listing.releases("owner/repo", None), [])
+
+    def test_releases_rejects_malformed_pages_instead_of_returning_partial_results(self) -> None:
+        full_page = json.dumps([{"id": i} for i in range(100)]).encode()
+        for invalid in (b"null", b"{}", b"false", b"[null]"):
+            with self.subTest(invalid=invalid):
+                with mock.patch.object(build_listing, "fetch", side_effect=[full_page, invalid]):
+                    with self.assertRaisesRegex(ValueError, "page 2"):
+                        build_listing.releases("owner/repo", None)
+
     def test_releases_stops_after_a_short_page(self) -> None:
         pages = {
             "https://api.github.com/repos/kein5/astarot-avatar-link/releases?per_page=100&page=1": json.dumps([{"id": 1}]).encode(),

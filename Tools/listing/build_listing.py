@@ -47,8 +47,8 @@ def releases(repo: str, token: str | None) -> list[dict]:
     page = 1
     while True:
         batch = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}", token))
-        if not batch:
-            return found
+        if not isinstance(batch, list) or not all(isinstance(item, dict) for item in batch):
+            raise ValueError(f"Invalid GitHub releases page {page}: expected an array of objects")
         found.extend(batch)
         if len(batch) < 100:
             return found
