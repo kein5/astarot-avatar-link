@@ -103,7 +103,13 @@ while [ "$#" -gt 0 ]; do
         */checks.log) test "${MOCK_UNITY_CHECK_STATUS:-0}" -eq 0 || exit "$MOCK_UNITY_CHECK_STATUS" ;;
       esac
       ;;
-    -hicpacthOut) touch "$2/report.md" ;;
+    -hicpacthOut)
+      case "${MOCK_REPORT:-normal}" in
+        missing) ;;
+        empty) touch "$2/report.md" ;;
+        normal) echo "Mock report" > "$2/report.md" ;;
+      esac
+      ;;
   esac
   shift
 done
@@ -118,6 +124,14 @@ UNITY="$work/bin/unity" sh "$work/build-and-check.sh" project "$out"
 for file in build.log checks.log report.md; do
   test -f "$out/$file"
   test ! -e "check results/$file"
+done
+
+for kind in missing empty; do
+  if UNITY="$work/bin/unity" MOCK_REPORT="$kind" sh "$work/build-and-check.sh" project "$kind" >report.txt 2>&1; then
+    echo "Checks passed with a $kind report" >&2
+    exit 1
+  fi
+  grep -F "$kind/report.md" report.txt
 done
 
 status=0
