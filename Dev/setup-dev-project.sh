@@ -28,7 +28,8 @@ case "$repo" in
 esac
 json_repo=$(printf '%s\n' "$repo" | sed 's/["\\]/\\&/g')
 mkdir -p "$project"
-project=$(cd -P "$project" && pwd -P)
+cd -P "$project"
+project=$PWD
 case "$project" in
   "$repo"|"$repo"/*)
     echo "Choose a Unity project folder outside the repository: $repo" >&2
@@ -86,7 +87,6 @@ cat > "$project/Packages/manifest.json" <<JSON
 }
 JSON
 [ -f "$project/Packages/vpm-manifest.json" ] || echo '{"dependencies":{},"locked":{}}' > "$project/Packages/vpm-manifest.json"
-cd "$project"
 vrc-get install --yes com.vrchat.avatars "$VRCHAT_AVATARS"
 vrc-get install --yes nadena.dev.ndmf "$NDMF"
 vrc-get install --yes nadena.dev.modular-avatar "$MODULAR_AVATAR"
