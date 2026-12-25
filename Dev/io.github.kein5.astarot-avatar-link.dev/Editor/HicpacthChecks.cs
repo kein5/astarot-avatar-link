@@ -544,7 +544,7 @@ namespace Hicpacth.Dev
             var builtDescriptor = built.GetComponent<VRCAvatarDescriptor>();
             CheckExpressionParameters(name, builtDescriptor.expressionParameters);
             CheckMenu(name, builtDescriptor.expressionsMenu);
-            var custom = builtDescriptor.expressionParameters?.parameters?.FirstOrDefault(p => p.name == "UserCustom");
+            var custom = builtDescriptor.expressionParameters?.parameters?.FirstOrDefault(p => p?.name == "UserCustom");
             Check(custom != null && custom.valueType == VRCExpressionParameters.ValueType.Bool && custom.networkSynced && custom.saved,
                 $"[{name}] UserCustom remains a synced, saved bool");
             var toggle = builtDescriptor.expressionsMenu?.controls?.FirstOrDefault(c => c.name == "UserToggle");
@@ -580,6 +580,17 @@ namespace Hicpacth.Dev
             {
                 return;
             }
+            var entries = parameters.parameters;
+            if (entries == null)
+            {
+                Fail($"[{name}] the expression parameter array is missing");
+                return;
+            }
+            var hasNullEntry = entries.Any(p => p == null);
+            if (hasNullEntry)
+            {
+                Fail($"[{name}] the expression parameter array contains a null entry");
+            }
             var expected = new Dictionary<string, (VRCExpressionParameters.ValueType type, bool saved, float value)>
             {
                 [HicpacthBuilder.Translating] = (VRCExpressionParameters.ValueType.Bool, false, 0f),
@@ -590,14 +601,17 @@ namespace Hicpacth.Dev
             };
             foreach (var pair in expected)
             {
-                var p = parameters.parameters.FirstOrDefault(x => x.name == pair.Key);
+                var p = entries.FirstOrDefault(x => x?.name == pair.Key);
                 Check(p != null && p.valueType == pair.Value.type && p.networkSynced && p.saved == pair.Value.saved && Mathf.Approximately(p.defaultValue, pair.Value.value),
                     $"[{name}] expression parameter {pair.Key}: {pair.Value.type}, synced, saved={pair.Value.saved}, default {pair.Value.value}");
             }
-            var ours = parameters.parameters.Where(p => expected.ContainsKey(p.name)).ToArray();
+            var ours = entries.Where(p => p?.name != null && expected.ContainsKey(p.name)).ToArray();
             var bits = ours.Sum(p => p.valueType == VRCExpressionParameters.ValueType.Bool ? 1 : 8);
             Check(bits == 12, $"[{name}] the prefab's synced parameters cost {bits} bits (3 + 1 + 8)");
-            Note($"[{name}] all synced parameters on the test avatar: {parameters.CalcTotalCost()} bits");
+            if (!hasNullEntry)
+            {
+                Note($"[{name}] all synced parameters on the test avatar: {parameters.CalcTotalCost()} bits");
+            }
         }
 
         private static void CheckMenu(string name, VRCExpressionsMenu menu)
