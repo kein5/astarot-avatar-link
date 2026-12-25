@@ -1,5 +1,6 @@
 """Check Unity asset metadata in the package before Unity can regenerate it."""
 
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -326,3 +327,24 @@ class PackageTest(unittest.TestCase):
                 self.assertIn(f"m_Materials:\n  - {{fileID: 2100000, guid: {material},", renderers[owner])
                 self.assertIn("\n  m_Enabled: 1\n", renderers[owner])
                 self.assertIn("\n  m_IsActive: 0\n", objects[owner])
+
+    def test_readme_versions_match_the_package_in_both_languages(self):
+        manifest = json.loads((PACKAGE / "package.json").read_text(encoding="utf-8"))
+        readme = (PACKAGE.parents[1] / "README.md").read_text(encoding="utf-8")
+        english, japanese = readme.split('<a name="ja"></a>')
+        dependencies = {
+            "VRChat Avatars SDK": "com.vrchat.avatars",
+            "Modular Avatar": "nadena.dev.modular-avatar",
+            "NDMF": "nadena.dev.ndmf",
+        }
+        for language, section in [("en", english), ("ja", japanese)]:
+            with self.subTest(language=language):
+                for label, key in [("Package", "version"), ("Unity", "unity")]:
+                    value = manifest[key]
+                    self.assertIn(f'alt="{label} {value}"', section)
+                    badge = "package" if key == "version" else "Unity"
+                    encoded = re.escape(value.replace('-', '--'))
+                    self.assertRegex(section, rf"/badge/{badge}-{encoded}-(?!-)")
+                for label, package in dependencies.items():
+                    requirement = manifest["vpmDependencies"][package]
+                    self.assertRegex(section, rf"(?m)^\| [^|\n]*{label}[^|\n]*\| `{re.escape(requirement)}` \|$")
