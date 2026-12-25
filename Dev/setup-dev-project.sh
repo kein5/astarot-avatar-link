@@ -17,7 +17,16 @@ if ! command -v vrc-get >/dev/null 2>&1; then
   exit 1
 fi
 unset CDPATH
-repo=$(cd -P "$(dirname "$0")/.." && pwd -P)
+# Preserve any trailing newlines until the path has been checked.
+repo=$(cd -P "$(dirname "$0")/.." && printf '%s.' "$PWD")
+repo=${repo%.}
+case "$repo" in
+  *[[:cntrl:]]*)
+    echo "The repository path must not contain control characters." >&2
+    exit 1
+    ;;
+esac
+json_repo=$(printf '%s\n' "$repo" | sed 's/["\\]/\\&/g')
 mkdir -p "$project"
 project=$(cd -P "$project" && pwd -P)
 case "$project" in
@@ -71,8 +80,8 @@ cat > "$project/Packages/manifest.json" <<JSON
     "com.unity.modules.vr": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0",
-    "io.github.kein5.astarot-avatar-link": "file:$repo/Packages/io.github.kein5.astarot-avatar-link",
-    "io.github.kein5.astarot-avatar-link.dev": "file:$repo/Dev/io.github.kein5.astarot-avatar-link.dev"
+    "io.github.kein5.astarot-avatar-link": "file:$json_repo/Packages/io.github.kein5.astarot-avatar-link",
+    "io.github.kein5.astarot-avatar-link.dev": "file:$json_repo/Dev/io.github.kein5.astarot-avatar-link.dev"
   }
 }
 JSON
