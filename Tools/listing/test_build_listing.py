@@ -5,10 +5,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import http.server
+import json
 import re
 import threading
 import unittest
+from unittest import mock
 
 import build_listing
 
@@ -94,6 +97,89 @@ class PageTest(unittest.TestCase):
             self.rendered_versions(["unversioned", "0.8.0", "0.10.0+build.1"]),
             ["0.10.0+build.1", "0.8.0", "unversioned"],
         )
+
+
+class BuildTest(unittest.TestCase):
+    def test_build_includes_valid_release_and_skips_drafts_and_invalid_manifests(self) -> None:
+        zip_bytes = b"fake-zip-payload"
+        release_list = [
+            {
+                "draft": True,
+                "assets": [
+                    {"name": "package.json", "url": "https://api.test/draft/pkg"},
+                    {"name": f"{build_listing.PACKAGE}-0.9.0.zip", "url": "https://api.test/draft/zip", "browser_download_url": "https://dl.test/draft.zip"},
+                ],
+            },
+            {
+                "draft": False,
+                "assets": [],
+            },
+            {
+                "draft": False,
+                "assets": [
+                    {"name": "package.json", "url": "https://api.test/other/pkg"},
+                ],
+            },
+            {
+                "draft": False,
+                "assets": [
+                    {"name": "package.json", "url": "https://api.test/no-version/pkg"},
+                ],
+            },
+            {
+                "draft": False,
+                "assets": [
+                    {"name": "package.json", "url": "https://api.test/no-zip/pkg"},
+                ],
+            },
+            {
+                "draft": False,
+                "assets": [
+                    {"name": "package.json", "url": "https://api.test/ok/pkg"},
+                    {
+                        "name": f"{build_listing.PACKAGE}-0.8.0.zip",
+                        "url": "https://api.test/ok/zip",
+                        "browser_download_url": "https://dl.test/0.8.0.zip",
+                    },
+                ],
+            },
+        ]
+        responses = {
+            "https://api.github.com/repos/kein5/astarot-avatar-link/releases?per_page=100&page=1": json.dumps(release_list).encode(),
+            "https://api.github.com/repos/kein5/astarot-avatar-link/releases?per_page=100&page=2": b"[]",
+            "https://api.test/other/pkg": json.dumps({"name": "other.package", "version": "1.0.0"}).encode(),
+            "https://api.test/no-version/pkg": json.dumps({"name": build_listing.PACKAGE}).encode(),
+            "https://api.test/no-zip/pkg": json.dumps({"name": build_listing.PACKAGE, "version": "0.7.0"}).encode(),
+            "https://api.test/ok/pkg": json.dumps({"name": build_listing.PACKAGE, "version": "0.8.0"}).encode(),
+            "https://api.test/ok/zip": zip_bytes,
+        }
+
+        with mock.patch.object(build_listing, "fetch", side_effect=lambda url, token, accept="application/vnd.github+json": responses[url]):
+            listing = build_listing.build("kein5/astarot-avatar-link", "tok")
+
+        versions = listing["packages"][build_listing.PACKAGE]["versions"]
+        self.assertEqual(list(versions.keys()), ["0.8.0"])
+        self.assertEqual(versions["0.8.0"]["url"], "https://dl.test/0.8.0.zip")
+        self.assertEqual(versions["0.8.0"]["zipSHA256"], hashlib.sha256(zip_bytes).hexdigest())
+
+    def test_releases_stops_after_a_short_page(self) -> None:
+        pages = {
+            "https://api.github.com/repos/kein5/astarot-avatar-link/releases?per_page=100&page=1": json.dumps([{"id": 1}]).encode(),
+        }
+        with mock.patch.object(build_listing, "fetch", side_effect=lambda url, token: pages[url]):
+            found = build_listing.releases("kein5/astarot-avatar-link", None)
+
+        self.assertEqual(found, [{"id": 1}])
+
+    def test_releases_fetches_next_page_when_page_is_full(self) -> None:
+        pages = {
+            "https://api.github.com/repos/kein5/astarot-avatar-link/releases?per_page=100&page=1": json.dumps([{"id": i} for i in range(100)]).encode(),
+            "https://api.github.com/repos/kein5/astarot-avatar-link/releases?per_page=100&page=2": json.dumps([{"id": 100}]).encode(),
+        }
+        with mock.patch.object(build_listing, "fetch", side_effect=lambda url, token: pages[url]):
+            found = build_listing.releases("kein5/astarot-avatar-link", None)
+
+        self.assertEqual(len(found), 101)
 
 
 if __name__ == "__main__":
