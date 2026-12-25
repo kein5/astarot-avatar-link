@@ -55,6 +55,14 @@ def releases(repo: str, token: str | None) -> list[dict]:
         page += 1
 
 
+def download_asset(asset: dict, token: str | None) -> bytes:
+    data = fetch(asset["url"], token, accept="application/octet-stream")
+    expected = asset.get("size")
+    if expected is not None and len(data) != expected:
+        raise ValueError(f"{asset['name']}: expected {expected} bytes, received {len(data)}")
+    return data
+
+
 def build(repo: str, token: str | None) -> dict:
     owner, name = repo.split("/", 1)
     versions: dict[str, dict] = {}
@@ -71,7 +79,7 @@ def build(repo: str, token: str | None) -> dict:
         manifest_asset = assets.get("package.json")
         if manifest_asset is None:
             continue
-        manifest = json.loads(fetch(manifest_asset["url"], token, accept="application/octet-stream"))
+        manifest = json.loads(download_asset(manifest_asset, token))
         if not isinstance(manifest, dict) or manifest.get("name") != PACKAGE:
             continue
         version = manifest.get("version")
@@ -81,7 +89,7 @@ def build(repo: str, token: str | None) -> dict:
         zip_asset = assets.get(zip_name)
         if zip_asset is None:
             continue
-        data = fetch(zip_asset["url"], token, accept="application/octet-stream")
+        data = download_asset(zip_asset, token)
         manifest["url"] = zip_asset["browser_download_url"]
         manifest["zipSHA256"] = hashlib.sha256(data).hexdigest()
         versions[version] = manifest
