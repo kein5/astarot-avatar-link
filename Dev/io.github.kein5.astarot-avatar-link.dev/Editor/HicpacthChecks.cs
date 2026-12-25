@@ -49,7 +49,14 @@ namespace Hicpacth.Dev
         }
 
         [MenuItem("Tools/ASTAROT Avatar Link (development)/Run the checks")]
-        public static void RunFromMenu() => Run(Path.GetFullPath("Logs/hicpacth-checks"));
+        public static void RunFromMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return;
+            }
+            Run(Path.GetFullPath("Logs/hicpacth-checks"));
+        }
 
         public static int Run(string outDir)
         {
