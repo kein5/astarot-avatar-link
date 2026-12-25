@@ -26,14 +26,41 @@ class PackageTest(unittest.TestCase):
                 else:
                     self.assertTrue(path.with_name(path.name + ".meta").is_file(), f"Missing metadata: {path}")
 
+    def read_guid(self, path):
+        guids = re.findall(r"^guid: (.*)$", path.read_text(encoding="utf-8"), re.MULTILINE)
+        self.assertEqual(len(guids), 1, str(path))
+        guid = guids[0].lower()
+        self.assertRegex(guid, r"^[0-9a-f]{32}$", str(path))
+        return guid
+
     def test_each_meta_file_has_one_unique_guid(self):
         seen = {}
         for path in PACKAGE.rglob("*.meta"):
             with self.subTest(path=path.relative_to(PACKAGE)):
-                guids = re.findall(r"^guid: (.*)$", path.read_text(encoding="utf-8"), re.MULTILINE)
-                self.assertEqual(len(guids), 1)
-                guid = guids[0].lower()
-                self.assertRegex(guid, r"^[0-9a-f]{32}$")
+                guid = self.read_guid(path)
                 if guid in seen:
                     self.fail(f"{path} shares its GUID with {seen[guid]}")
                 seen[guid] = path
+
+    def test_runtime_asset_references_match_shipped_metadata(self):
+        runtime = PACKAGE / "Runtime"
+        prefab = runtime / "ASTAROT Avatar Link.prefab"
+        material = runtime / "Materials/Badge.mat"
+        controller = runtime / "Animations/ASTAROT Avatar Link FX.controller"
+        for source, file_id, pattern, count, uses in [
+            (prefab, 4300000, "Meshes/Badge-*.asset", 3, 1),
+            (prefab, 2100000, "Materials/Badge.mat", 1, 3),
+            (prefab, 2800000, "Textures/Menu-*.png", 6, 1),
+            (prefab, 9100000, "Animations/ASTAROT Avatar Link FX.controller", 1, 1),
+            (material, 4800000, "Shaders/Badge.shader", 1, 1),
+            (material, 2800000, "Textures/BadgeAtlas.png", 1, 1),
+            (controller, 7400000, "Animations/*.anim", 11, 1),
+        ]:
+            with self.subTest(source=source.name, targets=pattern):
+                targets = list(runtime.glob(pattern + ".meta"))
+                self.assertEqual(len(targets), count)
+                expected = [self.read_guid(path) for path in targets] * uses
+                references = re.findall(
+                    rf"fileid:\s*{file_id},\s*guid:\s*([0-9a-f]+)", source.read_text(encoding="utf-8").lower()
+                )
+                self.assertCountEqual(references, expected)
