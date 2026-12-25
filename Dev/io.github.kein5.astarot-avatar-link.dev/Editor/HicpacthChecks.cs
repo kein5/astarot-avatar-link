@@ -328,7 +328,7 @@ namespace Hicpacth.Dev
             var descriptor = built.GetComponent<VRCAvatarDescriptor>();
             CheckExpressionParameters(name, descriptor.expressionParameters);
             CheckMenu(name, descriptor.expressionsMenu);
-            var fx = descriptor.baseAnimationLayers.FirstOrDefault(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController as AnimatorController;
+            var fx = FindFx(descriptor);
             Check(fx != null, $"[{name}] the avatar has an FX controller");
             if (fx != null)
             {
@@ -530,7 +530,7 @@ namespace Hicpacth.Dev
             Check(toggle != null && toggle.type == VRCExpressionsMenu.Control.ControlType.Toggle &&
                 toggle.parameter?.name == "UserCustom" && Mathf.Approximately(toggle.value, 1f),
                 $"[{name}] UserToggle still sets UserCustom to 1");
-            var mergedFx = builtDescriptor.baseAnimationLayers.First(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController as AnimatorController;
+            var mergedFx = FindFx(builtDescriptor);
             var ours = mergedFx != null ? mergedFx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray() : new AnimatorControllerLayer[0];
             Check(mergedFx != null && mergedFx.layers.Any(l => l.name == "ExistingLayer") && ours.Length == 5,
                 $"[{name}] existing FX layer is kept alongside the five ASTAROT Badges layers");
@@ -607,6 +607,13 @@ namespace Hicpacth.Dev
             }
         }
 
+        private static AnimatorController FindFx(VRCAvatarDescriptor descriptor)
+        {
+            return descriptor.baseAnimationLayers?.Where(layer => layer.type == VRCAvatarDescriptor.AnimLayerType.FX)
+                .Select(layer => layer.animatorController)
+                .FirstOrDefault() as AnimatorController;
+        }
+
         private static void CheckFx(string name, AnimatorController fx, GameObject avatar)
         {
             var ours = fx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray();
@@ -651,7 +658,12 @@ namespace Hicpacth.Dev
         private static void CheckAnimator(GameObject built)
         {
             var descriptor = built.GetComponent<VRCAvatarDescriptor>();
-            var fx = descriptor.baseAnimationLayers.First(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController;
+            var fx = FindFx(descriptor);
+            if (fx == null)
+            {
+                Note($"[{built.name}] skipping animator checks because the FX controller is missing");
+                return;
+            }
             var animator = built.GetComponent<Animator>();
             animator.runtimeAnimatorController = fx;
             animator.Rebind();
