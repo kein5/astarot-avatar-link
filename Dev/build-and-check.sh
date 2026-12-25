@@ -8,7 +8,9 @@
 set -eu
 unset CDPATH
 project=${1:?usage: build-and-check.sh <project folder> <output folder>}
+case "$project" in -*) project=./$project ;; esac
 out=${2:?usage: build-and-check.sh <project folder> <output folder>}
+case "$out" in -*) out=./$out ;; esac
 unity=${UNITY:-$HOME/Unity/Hub/Editor/2022.3.22f1/Editor/Unity}
 mkdir -p "$out"
 # Keep trailing newlines in the folder name through command substitution.

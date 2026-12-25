@@ -32,6 +32,9 @@ for path in repo repo/Dev alias/child; do
   test ! -e "$path/ProjectSettings"
 done
 
+sh repo/Dev/setup-dev-project.sh -project
+test -s ./-project/Packages/manifest.json
+
 target=$'existing\n'
 sh repo/Dev/setup-dev-project.sh "$target"
 test -s "$target/Packages/manifest.json"
@@ -64,6 +67,7 @@ cat > "$work/bin/unity" <<'SH'
 set -eu
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    -projectPath) test -d "$2" && test "${2#-}" = "$2" || exit 9 ;;
     -logFile)
       touch "$2"
       case "$2" in
@@ -77,6 +81,9 @@ while [ "$#" -gt 0 ]; do
 done
 SH
 chmod +x "$work/bin/unity"
+UNITY="$work/bin/unity" sh "$work/build-and-check.sh" -project -results
+test -f ./-results/report.md
+
 out=$'check results\n'
 mkdir "check results"
 UNITY="$work/bin/unity" sh "$work/build-and-check.sh" project "$out"
