@@ -103,6 +103,8 @@ class BuildTest(unittest.TestCase):
     def test_build_includes_valid_release_and_skips_drafts_and_invalid_manifests(self) -> None:
         zip_bytes = b"fake-zip-payload"
         release_list = [
+            {"assets": [{"name": "package.json", "url": "https://api.test/null/pkg"}]},
+            {"assets": [{"name": "package.json", "url": "https://api.test/array/pkg"}]},
             {
                 "draft": True,
                 "assets": [
@@ -147,6 +149,8 @@ class BuildTest(unittest.TestCase):
         responses = {
             "https://api.github.com/repos/kein5/astarot-avatar-link/releases?per_page=100&page=1": json.dumps(release_list).encode(),
             "https://api.github.com/repos/kein5/astarot-avatar-link/releases?per_page=100&page=2": b"[]",
+            "https://api.test/null/pkg": b"null",
+            "https://api.test/array/pkg": b"[]",
             "https://api.test/other/pkg": json.dumps({"name": "other.package", "version": "1.0.0"}).encode(),
             "https://api.test/no-version/pkg": json.dumps({"name": build_listing.PACKAGE}).encode(),
             "https://api.test/no-zip/pkg": json.dumps({"name": build_listing.PACKAGE, "version": "0.7.0"}).encode(),
