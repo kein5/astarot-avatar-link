@@ -547,7 +547,7 @@ namespace Hicpacth.Dev
             var custom = builtDescriptor.expressionParameters?.parameters?.FirstOrDefault(p => p.name == "UserCustom");
             Check(custom != null && custom.valueType == VRCExpressionParameters.ValueType.Bool && custom.networkSynced && custom.saved,
                 $"[{name}] UserCustom remains a synced, saved bool");
-            var toggle = builtDescriptor.expressionsMenu?.controls?.FirstOrDefault(c => c.name == "UserToggle");
+            var toggle = builtDescriptor.expressionsMenu?.controls?.FirstOrDefault(c => c?.name == "UserToggle");
             Check(toggle != null && toggle.type == VRCExpressionsMenu.Control.ControlType.Toggle &&
                 toggle.parameter?.name == "UserCustom" && Mathf.Approximately(toggle.value, 1f),
                 $"[{name}] UserToggle still sets UserCustom to 1");
@@ -603,27 +603,27 @@ namespace Hicpacth.Dev
         private static void CheckMenu(string name, VRCExpressionsMenu menu)
         {
             Check(menu != null, $"[{name}] the avatar has an expressions menu");
-            var astarot = menu != null ? menu.controls.FirstOrDefault(c => c.name == "ASTAROT") : null;
+            var astarot = menu != null ? menu.controls?.FirstOrDefault(c => c?.name == "ASTAROT") : null;
             Check(astarot != null && astarot.type == VRCExpressionsMenu.Control.ControlType.SubMenu && astarot.subMenu != null && astarot.icon != null,
                 $"[{name}] the root menu has the ASTAROT submenu with its icon");
             if (astarot?.subMenu == null)
             {
                 return;
             }
-            var show = astarot.subMenu.controls.FirstOrDefault(c => c.name == "Show badges");
-            Check(show != null && show.type == VRCExpressionsMenu.Control.ControlType.Toggle && show.parameter.name == HicpacthBuilder.Show && Mathf.Approximately(show.value, 1f) && show.icon != null,
+            var show = astarot.subMenu.controls?.FirstOrDefault(c => c?.name == "Show badges");
+            Check(show != null && show.type == VRCExpressionsMenu.Control.ControlType.Toggle && show.parameter?.name == HicpacthBuilder.Show && Mathf.Approximately(show.value, 1f) && show.icon != null,
                 $"[{name}] ASTAROT > Show badges toggles {HicpacthBuilder.Show}");
-            var position = astarot.subMenu.controls.FirstOrDefault(c => c.name == "Badge position");
-            Check(position != null && position.type == VRCExpressionsMenu.Control.ControlType.SubMenu && position.subMenu != null,
-                $"[{name}] ASTAROT > Badge position is a submenu");
+            var position = astarot.subMenu.controls?.FirstOrDefault(c => c?.name == "Badge position");
+            Check(position != null && position.type == VRCExpressionsMenu.Control.ControlType.SubMenu && position.subMenu != null && position.icon != null,
+                $"[{name}] ASTAROT > Badge position is a submenu with its icon");
             if (position?.subMenu == null)
             {
                 return;
             }
             for (var i = 0; i < HicpacthBuilder.PlaceNames.Length; i++)
             {
-                var item = position.subMenu.controls.ElementAtOrDefault(i);
-                Check(item != null && item.name == HicpacthBuilder.PlaceNames[i] && item.type == VRCExpressionsMenu.Control.ControlType.Toggle && item.parameter.name == HicpacthBuilder.Place && Mathf.Approximately(item.value, i) && item.icon != null,
+                var item = position.subMenu.controls?.ElementAtOrDefault(i);
+                Check(item != null && item.name == HicpacthBuilder.PlaceNames[i] && item.type == VRCExpressionsMenu.Control.ControlType.Toggle && item.parameter?.name == HicpacthBuilder.Place && Mathf.Approximately(item.value, i) && item.icon != null,
                     $"[{name}] Badge position > {HicpacthBuilder.PlaceNames[i]} sets {HicpacthBuilder.Place} to {i}");
             }
         }
