@@ -17,9 +17,15 @@ import html
 import json
 import os
 import pathlib
+import re
 import urllib.request
 
 PACKAGE = "io.github.kein5.astarot-avatar-link"
+SEMVER_RE = re.compile(
+    r"^([0-9]+)\.([0-9]+)\.([0-9]+)"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+)
 LISTING = {
     "name": "ASTAROT Avatar Link",
     "id": "io.github.kein5.astarot-avatar-link",
@@ -75,9 +81,24 @@ def build(repo: str, token: str | None) -> dict:
     }
 
 
+def _version_sort_key(version: str) -> tuple:
+    match = SEMVER_RE.fullmatch(version)
+    if match is None:
+        return (0, (), 0, (), version)
+    core = (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    prerelease = match.group(4)
+    if prerelease is None:
+        return (1, core, 1, (), version)
+    parts = tuple(
+        (0, int(part), "") if part.isdigit() else (1, 0, part)
+        for part in prerelease.split(".")
+    )
+    return (1, core, 0, parts, version)
+
+
 def page(listing: dict) -> str:
     url = listing["url"]
-    versions = sorted(listing["packages"][PACKAGE]["versions"], reverse=True)
+    versions = sorted(listing["packages"][PACKAGE]["versions"], key=_version_sort_key, reverse=True)
     items = "".join(f"<li>{html.escape(v)}</li>" for v in versions) or "<li>No release yet.</li>"
     return f"""<!doctype html>
 <html lang="en">

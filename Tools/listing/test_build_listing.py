@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import http.server
+import re
 import threading
 import unittest
 
@@ -44,6 +45,55 @@ class FetchTest(unittest.TestCase):
 
         self.assertEqual(api_received, ["Bearer secret"])
         self.assertEqual(storage_received, [None])
+
+
+class PageTest(unittest.TestCase):
+    def listing_with(self, versions: list[str]) -> dict:
+        return {
+            **build_listing.LISTING,
+            "url": "https://kein5.github.io/astarot-avatar-link/index.json",
+            "packages": {build_listing.PACKAGE: {"versions": {v: {"version": v} for v in versions}}},
+        }
+
+    def rendered_versions(self, versions: list[str]) -> list[str]:
+        return re.findall(r"<li>(.*?)</li>", build_listing.page(self.listing_with(versions)))
+
+    def test_orders_multi_digit_versions_newest_first(self) -> None:
+        self.assertEqual(
+            self.rendered_versions(["0.8.0", "0.9.0", "0.10.0", "0.10.2", "0.10.10", "1.0.0"]),
+            ["1.0.0", "0.10.10", "0.10.2", "0.10.0", "0.9.0", "0.8.0"],
+        )
+
+    def test_orders_prereleases_below_their_release(self) -> None:
+        self.assertEqual(
+            self.rendered_versions([
+                "1.0.0-alpha",
+                "1.0.0-beta.2",
+                "1.0.0-beta.10",
+                "1.0.0-beta",
+                "1.0.0-rc.1",
+                "1.0.0",
+                "0.9.0",
+            ]),
+            [
+                "1.0.0",
+                "1.0.0-rc.1",
+                "1.0.0-beta.10",
+                "1.0.0-beta.2",
+                "1.0.0-beta",
+                "1.0.0-alpha",
+                "0.9.0",
+            ],
+        )
+
+    def test_handles_empty_versions(self) -> None:
+        self.assertEqual(self.rendered_versions([]), ["No release yet."])
+
+    def test_places_non_semver_versions_below_semver_without_crashing(self) -> None:
+        self.assertEqual(
+            self.rendered_versions(["unversioned", "0.8.0", "0.10.0+build.1"]),
+            ["0.10.0+build.1", "0.8.0", "unversioned"],
+        )
 
 
 if __name__ == "__main__":
