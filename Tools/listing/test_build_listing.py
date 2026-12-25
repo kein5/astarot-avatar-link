@@ -8,7 +8,9 @@ from __future__ import annotations
 import hashlib
 import http.server
 import json
+from pathlib import Path
 import re
+import tempfile
 import threading
 import unittest
 from unittest import mock
@@ -48,6 +50,42 @@ class FetchTest(unittest.TestCase):
 
         self.assertEqual(api_received, ["Bearer secret"])
         self.assertEqual(storage_received, [None])
+
+
+class OutputTest(unittest.TestCase):
+    def test_registration_links_and_versions_match_the_written_index(self) -> None:
+        package = build_listing.PACKAGE
+        releases = []
+        responses = {}
+        for version in ("0.9.0", "0.10.0"):
+            manifest = f"https://api.test/{version}/package.json"
+            archive = f"https://api.test/{version}/package.zip"
+            releases.append({"assets": [
+                {"name": "package.json", "url": manifest},
+                {"name": f"{package}-{version}.zip", "url": archive, "browser_download_url": archive},
+            ]})
+            responses[manifest] = json.dumps({"name": package, "version": version}).encode()
+            responses[archive] = b"zip"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp) / "listing site"
+            with (
+                mock.patch("sys.argv", ["build_listing.py", "--repo", "Kein5/astarot-avatar-link", "--out", str(site)]),
+                mock.patch.object(build_listing, "releases", return_value=releases),
+                mock.patch.object(build_listing, "fetch", side_effect=lambda url, token, accept: responses[url]),
+                mock.patch("builtins.print"),
+            ):
+                build_listing.main()
+
+            listing = json.loads((site / "index.json").read_text(encoding="utf-8"))
+            page = (site / "index.html").read_text(encoding="utf-8")
+            url = listing["url"]
+            self.assertEqual(url, "https://kein5.github.io/astarot-avatar-link/index.json")
+            self.assertIn(f'href="vcc://vpm/addRepo?url={url}"', page)
+            self.assertIn(f"<code>{url}</code>", page)
+            versions = listing["packages"][package]["versions"]
+            self.assertCountEqual(versions, ["0.9.0", "0.10.0"])
+            self.assertCountEqual(re.findall(r"<li>(.*?)</li>", page), versions)
 
 
 class PageTest(unittest.TestCase):
