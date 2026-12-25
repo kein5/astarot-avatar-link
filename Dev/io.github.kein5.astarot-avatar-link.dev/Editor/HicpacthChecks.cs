@@ -761,48 +761,69 @@ namespace Hicpacth.Dev
             {
                 badges.SetPositionAndRotation(anchors[place].position, anchors[place].rotation);
                 var renderers = badges.GetComponentsInChildren<MeshRenderer>(true);
-                var original = renderers[0].sharedMaterial;
+                var previousActive = RenderTexture.active;
+                var previousTarget = camera.targetTexture;
+                Material[] originals = null;
                 Material fallbackMaterial = null;
-                if (fallback)
+                RenderTexture rt = null;
+                Texture2D image = null;
+                try
                 {
-                    fallbackMaterial = new Material(Shader.Find("Unlit/Transparent")) { mainTexture = original.mainTexture };
-                    foreach (var r in renderers)
+                    if (fallback)
                     {
-                        r.sharedMaterial = fallbackMaterial;
+                        originals = renderers.Select(r => r.sharedMaterial).ToArray();
+                        fallbackMaterial = new Material(Shader.Find("Unlit/Transparent"));
+                        fallbackMaterial.mainTexture = originals[0].mainTexture;
+                        foreach (var r in renderers)
+                        {
+                            r.sharedMaterial = fallbackMaterial;
+                        }
+                    }
+                    camera.transform.position = eye;
+                    camera.transform.LookAt(target);
+                    rt = new RenderTexture(960, 720, 24, RenderTextureFormat.ARGB32);
+                    rt.antiAliasing = 4;
+                    camera.targetTexture = rt;
+                    camera.Render();
+                    RenderTexture.active = rt;
+                    image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                    image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                    image.Apply();
+                    File.WriteAllBytes(Path.Combine(_outDir, file), image.EncodeToPNG());
+                    var counts = Enumerable.Range(0, 3).Select(i => BadgePixels(image, i)).ToArray();
+                    if (expectBadges)
+                    {
+                        Check(counts.All(n => n > 150), $"{file}: all three badges show (pixels of each color: {string.Join(", ", counts)})");
+                    }
+                    else
+                    {
+                        Note($"{file}: pixels of each badge color: {string.Join(", ", counts)}");
                     }
                 }
-                camera.transform.position = eye;
-                camera.transform.LookAt(target);
-                var rt = new RenderTexture(960, 720, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
-                camera.targetTexture = rt;
-                camera.Render();
-                RenderTexture.active = rt;
-                var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-                image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-                image.Apply();
-                File.WriteAllBytes(Path.Combine(_outDir, file), image.EncodeToPNG());
-                var counts = Enumerable.Range(0, 3).Select(i => BadgePixels(image, i)).ToArray();
-                if (expectBadges)
+                finally
                 {
-                    Check(counts.All(n => n > 150), $"{file}: all three badges show (pixels of each color: {string.Join(", ", counts)})");
-                }
-                else
-                {
-                    Note($"{file}: pixels of each badge color: {string.Join(", ", counts)}");
-                }
-                RenderTexture.active = null;
-                camera.targetTexture = null;
-                Object.DestroyImmediate(rt);
-                Object.DestroyImmediate(image);
-                if (fallbackMaterial != null)
-                {
-                    foreach (var r in renderers)
+                    RenderTexture.active = previousActive;
+                    camera.targetTexture = previousTarget;
+                    if (originals != null)
                     {
-                        r.sharedMaterial = original;
+                        for (var i = 0; i < renderers.Length; i++)
+                        {
+                            renderers[i].sharedMaterial = originals[i];
+                        }
                     }
-                    Object.DestroyImmediate(fallbackMaterial);
+                    if (fallbackMaterial != null)
+                    {
+                        Object.DestroyImmediate(fallbackMaterial);
+                    }
+                    if (image != null)
+                    {
+                        Object.DestroyImmediate(image);
+                    }
+                    if (rt != null)
+                    {
+                        Object.DestroyImmediate(rt);
+                    }
                 }
-
             }
 
             Shot("01-head-front.png", 0, new Vector3(0.3f, 1.4f, 1.9f), new Vector3(0f, 1.25f, 0f));
