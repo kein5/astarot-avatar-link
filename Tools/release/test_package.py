@@ -242,3 +242,35 @@ class PackageTest(unittest.TestCase):
                     guid = self.read_guid(animations / f"{clips.pop(label)}.anim.meta")
                     self.assertIn(f"m_Motion: {{fileID: 7400000, guid: {guid},", state)
                 self.assertFalse(clips, "Missing states: " + ", ".join(clips))
+
+    def test_shipped_badge_clip_bindings(self):
+        animations = PACKAGE / "Runtime/Animations"
+
+        def bindings(clip, target):
+            text = (animations / f"{clip}.anim").read_text(encoding="utf-8")
+            self.assertEqual(set(re.findall(r"^    path: (.*)$", text, re.MULTILINE)), {target})
+            curves = text.split("  m_FloatCurves:", 1)[1].split("  m_PPtrCurves:", 1)[0]
+            for curve in curves.split("\n  - serializedVersion: ")[1:]:
+                self.assertIn(f"\n    path: {target}\n", curve)
+                attribute = re.search(r"^    attribute: (.+)$", curve, re.MULTILINE)[1]
+                values = re.findall(r"^        value: (.+)$", curve, re.MULTILINE)
+                self.assertTrue(values, clip)
+                self.assertEqual(len(set(values)), 1, f"{clip}: {attribute} has inconsistent key values")
+                yield attribute, values[0]
+
+        for path, off, on in [
+            ("Badges", "Badges Hidden", "Badges Shown"),
+            ("Badges/Translating", "Translating Off", "Translating On"),
+            ("Badges/Speaking", "Speaking Off", "Speaking On"),
+            ("Badges/Voice changer", "Voice Changer Off", "Voice Changer On"),
+        ]:
+            for value, clip in enumerate((off, on)):
+                with self.subTest(clip=clip):
+                    self.assertEqual(list(bindings(clip, path)), [("m_IsActive", str(value))])
+
+        for selected, place in enumerate(("Above head", "Chest", "Left wrist")):
+            with self.subTest(place=place):
+                self.assertCountEqual(bindings(f"Place {place}", "Badges"), [
+                    (f"Sources.source{i}.Weight", "1" if i == selected else "0")
+                    for i in range(3)
+                ])
