@@ -204,6 +204,19 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(versions["0.8.0"]["url"], "https://dl.test/0.8.0.zip")
         self.assertEqual(versions["0.8.0"]["zipSHA256"], hashlib.sha256(zip_bytes).hexdigest())
 
+    def test_build_rejects_malformed_asset_lists_on_published_releases(self) -> None:
+        for release in ({}, {"assets": {}}, {"assets": None}, {"assets": [None]},
+                        {"assets": [{}]}, {"assets": [{"name": None}]}, {"assets": [{"name": ""}]}):
+            with self.subTest(release=release):
+                with mock.patch.object(build_listing, "releases", return_value=[{"id": 42, **release}]):
+                    with self.assertRaisesRegex(ValueError, "release 42"):
+                        build_listing.build("owner/repo", None)
+
+    def test_build_accepts_empty_asset_lists_and_ignores_incomplete_drafts(self) -> None:
+        with mock.patch.object(build_listing, "releases", return_value=[{"draft": True}, {"assets": []}]):
+            listing = build_listing.build("owner/repo", None)
+        self.assertEqual(listing["packages"][build_listing.PACKAGE]["versions"], {})
+
     def test_releases_accepts_an_empty_array(self) -> None:
         with mock.patch.object(build_listing, "fetch", return_value=b"[]"):
             self.assertEqual(build_listing.releases("owner/repo", None), [])
