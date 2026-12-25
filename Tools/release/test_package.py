@@ -114,3 +114,42 @@ class PackageTest(unittest.TestCase):
                 reference = re.search(rf"^  {field}: \{{fileID: (-?\d+)\}}$", markers[0], re.MULTILINE)
                 self.assertIsNotNone(reference)
                 self.assertEqual(objects.get(transforms.get(reference[1])), name)
+
+    def test_shipped_avatar_parameters(self):
+        runtime = PACKAGE / "Runtime"
+        prefab = (runtime / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
+        fx = (runtime / "Animations/ASTAROT Avatar Link FX.controller").read_text(encoding="utf-8")
+        parameters = fx.split("  m_AnimatorParameters:\n", 1)[1].split("  m_AnimatorLayers:", 1)[0]
+
+        def entries(text, key):
+            result = {}
+            for block in text.split(f"  - {key}: ")[1:]:
+                name, fields = block.split("\n", 1)
+                self.assertNotIn(name, result)
+                result[name] = dict(re.findall(r"^    (\w+): *(.*)$", fields.split("\n---")[0], re.MULTILINE))
+            return result
+
+        declarations = entries(prefab, "nameOrPrefix")
+        animator = entries(parameters, "m_Name")
+        # Parameter name, type, default and saved flag from the README.
+        expected = {
+            "ASTAROT/Translating": ("Bool", "0", "0"),
+            "ASTAROT/Speaking": ("Bool", "0", "0"),
+            "ASTAROT/RVC": ("Bool", "0", "0"),
+            "ASTAROT/Badges/Show": ("Bool", "1", "1"),
+            "ASTAROT/Badges/Place": ("Int", "0", "1"),
+        }
+        self.assertCountEqual(declarations, expected)
+        self.assertCountEqual(animator, expected)
+        for name, (kind, default, saved) in expected.items():
+            with self.subTest(parameter=name):
+                entry = declarations[name]
+                self.assertEqual(entry["syncType"], "3" if kind == "Bool" else "1")
+                self.assertEqual(entry["localOnly"], "0")
+                self.assertEqual(entry["remapTo"], "")
+                self.assertEqual(entry["internalParameter"], "0")
+                self.assertEqual(entry["isPrefix"], "0")
+                self.assertEqual(entry["defaultValue"], default)
+                self.assertEqual(entry["saved"], saved)
+                self.assertEqual(animator[name]["m_Type"], "4" if kind == "Bool" else "3")
+                self.assertEqual(animator[name]["m_Default" + kind], default)
