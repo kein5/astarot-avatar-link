@@ -103,9 +103,10 @@ namespace Hicpacth.Dev
             var material = BuildMaterial();
             var meshes = Badges.ToDictionary(spec => spec.Name, BuildMesh);
 
-            var root = BuildHierarchy(material, meshes);
+            var root = new GameObject("ASTAROT Avatar Link");
             try
             {
+                BuildHierarchy(root, material, meshes);
                 var controller = BuildController(root);
                 root.GetComponent<ModularAvatarMergeAnimator>().animator = controller;
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out var saved);
@@ -267,9 +268,8 @@ namespace Hicpacth.Dev
             return item;
         }
 
-        private static GameObject BuildHierarchy(Material material, IReadOnlyDictionary<string, Mesh> meshes)
+        private static void BuildHierarchy(GameObject root, Material material, IReadOnlyDictionary<string, Mesh> meshes)
         {
-            var root = new GameObject("ASTAROT Avatar Link");
             var marker = root.AddComponent<HicpacthBadges>();
 
             var parameters = root.AddComponent<ModularAvatarParameters>();
@@ -346,7 +346,6 @@ namespace Hicpacth.Dev
             marker.anchorChest = chest;
             marker.anchorWrist = wrist;
             marker.badges = badges.transform;
-            return root;
         }
 
         private static Transform Anchor(GameObject parent, string name, HumanBodyBones bone, Vector3 position)
