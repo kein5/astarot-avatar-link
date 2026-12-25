@@ -65,6 +65,41 @@ class PackageTest(unittest.TestCase):
                 )
                 self.assertCountEqual(references, expected)
 
+    def test_prefab_menu_hierarchy(self):
+        prefab = (PACKAGE / "Runtime" / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
+        owners = {}
+        parents = {}
+        controls = {}
+        for block in prefab.split("--- !u!")[1:]:
+            header, body = block.split("\n", 1)
+            kind, file_id = header.split(" &")
+            if kind == "4":
+                owner = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body)[1]
+                owners[file_id] = owner
+                parents[owner] = re.search(r"m_Father: \{fileID: (-?\d+)\}", body)[1]
+            elif kind == "114" and "\n  Control:\n" in body:
+                owner = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body)[1]
+                self.assertNotIn(owner, controls)
+                controls[owner] = re.search(r"  Control:\n    name: (.+)", body)[1]
+                if controls[owner] in ("ASTAROT", "Badge position"):
+                    self.assertIn("\n  MenuSource: 1\n", body)
+
+        # Each control's parent Transform points to the GameObject hosting its submenu.
+        hierarchy = {}
+        for owner, name in controls.items():
+            parent = owners[parents[owner]]
+            if name == "ASTAROT":
+                self.assertEqual(parents[parent], "0", "Expected ASTAROT directly under the prefab root")
+            hierarchy[name] = controls.get(parent)
+        self.assertEqual(hierarchy, {
+            "ASTAROT": None,
+            "Show badges": "ASTAROT",
+            "Badge position": "ASTAROT",
+            "Above head": "Badge position",
+            "Chest": "Badge position",
+            "Left wrist": "Badge position",
+        })
+
     def test_prefab_menu_actions_match_their_controls(self):
         prefab = (PACKAGE / "Runtime" / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
         controls = re.findall(
