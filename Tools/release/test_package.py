@@ -348,3 +348,25 @@ class PackageTest(unittest.TestCase):
                 for label, package in dependencies.items():
                     requirement = manifest["vpmDependencies"][package]
                     self.assertRegex(section, rf"(?m)^\| [^|\n]*{label}[^|\n]*\| `{re.escape(requirement)}` \|$")
+
+    def test_shipped_assemblies_do_not_depend_on_development_code(self):
+        dev = PACKAGE.parents[1] / "Dev" / f"{PACKAGE.name}.dev"
+        paths = {
+            "Hicpacth.Runtime": PACKAGE / "Runtime/Hicpacth.Runtime.asmdef",
+            "Hicpacth.Editor": PACKAGE / "Editor/Hicpacth.Editor.asmdef",
+            "Hicpacth.Dev": dev / "Editor/Hicpacth.Dev.asmdef",
+        }
+        names = {"GUID:" + self.read_guid(Path(str(path) + ".meta")): name for name, path in paths.items()}
+        for name, path in paths.items():
+            with self.subTest(assembly=name):
+                assembly = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(assembly["name"], name)
+                references = {names.get(ref, ref) for ref in assembly["references"]}
+                self.assertNotIn("Hicpacth.Dev", references)
+                if name == "Hicpacth.Runtime":
+                    self.assertNotIn("Hicpacth.Editor", references)
+                    self.assertFalse(assembly["includePlatforms"])
+                    self.assertFalse(assembly["excludePlatforms"])
+                else:
+                    self.assertEqual(assembly["includePlatforms"], ["Editor"])
+                    self.assertIn("Hicpacth.Runtime", references)
