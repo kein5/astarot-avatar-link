@@ -30,7 +30,8 @@ LISTING = {
 def fetch(url: str, token: str | None, accept: str = "application/vnd.github+json") -> bytes:
     request = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "astarot-avatar-link-listing"})
     if token:
-        request.add_header("Authorization", f"Bearer {token}")
+        # Asset downloads redirect to another host, and urllib copies normal headers there.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=60) as response:
         return response.read()
 

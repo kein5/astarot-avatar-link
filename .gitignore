@@ -10,4 +10,6 @@
 # Release and listing outputs (.github/workflows).
 /dist/
 /site/
+# Python bytecode (Tools/listing).
+__pycache__/
 .DS_Store
