@@ -18,6 +18,7 @@ import json
 import os
 import pathlib
 import re
+import tempfile
 import urllib.request
 
 PACKAGE = "io.github.kein5.astarot-avatar-link"
@@ -134,8 +135,14 @@ def main() -> None:
     listing = build(args.repo, os.environ.get("GITHUB_TOKEN"))
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "index.json").write_text(json.dumps(listing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    (out / "index.html").write_text(page(listing), encoding="utf-8")
+    # Finish both writes before replacing either file in the output directory.
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        staged = pathlib.Path(tmp)
+        index = json.dumps(listing, indent=2, ensure_ascii=False) + "\n"
+        (staged / "index.json").write_text(index, encoding="utf-8")
+        (staged / "index.html").write_text(page(listing), encoding="utf-8")
+        for name in ("index.html", "index.json"):
+            (staged / name).replace(out / name)
     count = len(listing["packages"][PACKAGE]["versions"])
     print(f"Wrote {out / 'index.json'} with {count} version(s)")
 

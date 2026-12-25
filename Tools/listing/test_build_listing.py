@@ -53,6 +53,23 @@ class FetchTest(unittest.TestCase):
 
 
 class OutputTest(unittest.TestCase):
+    def test_page_generation_failure_preserves_both_existing_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)
+            for name in ("index.json", "index.html"):
+                (site / name).write_text(f"old {name}", encoding="utf-8")
+            with (
+                mock.patch("sys.argv", ["build_listing.py", "--repo", "owner/repo", "--out", tmp]),
+                mock.patch.object(build_listing, "releases", return_value=[]),
+                mock.patch.object(build_listing, "page", side_effect=ValueError("cannot render")),
+                self.assertRaisesRegex(ValueError, "cannot render"),
+            ):
+                build_listing.main()
+
+            self.assertCountEqual([p.name for p in site.iterdir()], ["index.json", "index.html"])
+            for name in ("index.json", "index.html"):
+                self.assertEqual((site / name).read_text(encoding="utf-8"), f"old {name}")
+
     def test_registration_links_and_versions_match_the_written_index(self) -> None:
         package = build_listing.PACKAGE
         releases = []
