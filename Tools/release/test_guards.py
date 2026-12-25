@@ -33,21 +33,26 @@ class ReleaseTest(unittest.TestCase):
 
     def test_draft_requires_exactly_the_expected_files_in_either_order(self):
         archive = "example-1.2.3.zip"
-        manifest = "package.json"
-        for names, expected in [
-            ([manifest, archive], True),
-            ([archive, manifest], True),
+        zip_asset = {"name": archive}
+        manifest = {"name": "package.json"}
+        for assets, expected in [
+            ([manifest, zip_asset], True),
+            ([zip_asset, manifest], True),
             ([], False),
-            ([archive], False),
+            ([zip_asset], False),
             ([manifest, manifest], False),
-            ([manifest, "example-1.2.2.zip"], False),
-            (["other.json", archive], False),
-            ([archive, manifest, "extra"], False),
+            ([manifest, {"name": "example-1.2.2.zip"}], False),
+            ([{"name": "other.json"}, zip_asset], False),
+            ([zip_asset, manifest, {"name": "extra"}], False),
+            ({"zip": zip_asset, "manifest": manifest}, False),
+            (None, False),
+            ([zip_asset, "package.json"], False),
+            ([zip_asset, {}], False),
         ]:
-            with self.subTest(names=names):
+            with self.subTest(assets=assets):
                 result = subprocess.run(
                     ["jq", "-e", "--arg", "zip", archive, "-f", HERE / "assets.jq"],
-                    input=json.dumps({"assets": [{"name": name} for name in names]}),
+                    input=json.dumps({"assets": assets}),
                     text=True, capture_output=True,
                 )
                 self.assertEqual(result.returncode, 0 if expected else 1, result.stderr)
