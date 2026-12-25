@@ -42,10 +42,11 @@ namespace Hicpacth.Dev
             catch (System.Exception e)
             {
                 Debug.LogException(e);
-                Fail("exception: " + e);
-                WriteReport();
             }
-            EditorApplication.Exit(code);
+            finally
+            {
+                EditorApplication.Exit(code);
+            }
         }
 
         [MenuItem("Tools/ASTAROT Avatar Link (development)/Run the checks")]
@@ -61,17 +62,34 @@ namespace Hicpacth.Dev
         public static int Run(string outDir)
         {
             _outDir = outDir;
-            Directory.CreateDirectory(outDir);
             Lines.Clear();
             _failures = 0;
+            Directory.CreateDirectory(outDir);
+            try
+            {
+                RunChecks();
+            }
+            catch (System.Exception e)
+            {
+                Fail("exception: " + e);
+                throw;
+            }
+            finally
+            {
+                WriteReport();
+            }
+            return _failures == 0 ? 0 : 1;
+        }
+
+        private static void RunChecks()
+        {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HicpacthBuilder.PrefabPath);
             Check(prefab != null, "the prefab exists at " + HicpacthBuilder.PrefabPath);
             if (prefab == null)
             {
-                WriteReport();
-                return 1;
+                return;
             }
             CheckPrefab(prefab);
 
@@ -91,8 +109,6 @@ namespace Hicpacth.Dev
                 CheckAnimator(built);
                 RenderPictures(built);
             }
-            WriteReport();
-            return _failures == 0 ? 0 : 1;
         }
 
         private static void Check(bool ok, string what)
@@ -120,8 +136,8 @@ namespace Hicpacth.Dev
             {
                 text.AppendLine("- " + line);
             }
-            File.WriteAllText(Path.Combine(_outDir, "report.md"), text.ToString());
             Debug.Log("[Hicpacth check] report\n" + text);
+            File.WriteAllText(Path.Combine(_outDir, "report.md"), text.ToString());
         }
 
         // ---- The prefab as shipped ----
