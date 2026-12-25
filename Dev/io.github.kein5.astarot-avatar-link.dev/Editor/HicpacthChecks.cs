@@ -179,10 +179,15 @@ namespace Hicpacth.Dev
             Check(renderers.All(r => r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name == "Hicpacth/Badge"), "the badges use the Hicpacth/Badge shader");
             Check(renderers.Select(r => r.sharedMaterial).Distinct().Count() == 1, "the three badges share one material");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(HicpacthBuilder.ShaderPath);
+            if (shader == null)
+            {
+                Fail("cannot load the badge shader at " + HicpacthBuilder.ShaderPath);
+                return;
+            }
             var messages = ShaderUtil.GetShaderMessages(shader);
-            Check(shader != null && shader.isSupported && messages.All(m => m.severity != UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error),
+            Check(shader.isSupported && messages.All(m => m.severity != UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error),
                 "the shader compiles without errors on " + SystemInfo.graphicsDeviceType + (messages.Length > 0 ? ": " + string.Join("; ", messages.Select(m => m.message)) : ""));
-            Check(shader != null && TagOf(shader, "VRCFallback") == "UnlitTransparent", "the shader names its VRChat fallback (UnlitTransparent)");
+            Check(TagOf(shader, "VRCFallback") == "UnlitTransparent", "the shader names its VRChat fallback (UnlitTransparent)");
         }
 
         private static string TagOf(Shader shader, string tag)
@@ -841,8 +846,19 @@ namespace Hicpacth.Dev
                 {
                     if (fallback)
                     {
+                        var fallbackShader = Shader.Find("Unlit/Transparent");
+                        if (fallbackShader == null)
+                        {
+                            Fail($"{file}: cannot find the Unlit/Transparent shader");
+                            return;
+                        }
+                        if (renderers.Length == 0 || renderers[0].sharedMaterial == null)
+                        {
+                            Fail($"{file}: cannot read the first badge material for the fallback texture");
+                            return;
+                        }
                         originals = renderers.Select(r => r.sharedMaterial).ToArray();
-                        fallbackMaterial = new Material(Shader.Find("Unlit/Transparent"));
+                        fallbackMaterial = new Material(fallbackShader);
                         fallbackMaterial.mainTexture = originals[0].mainTexture;
                         foreach (var r in renderers)
                         {
