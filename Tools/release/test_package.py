@@ -138,13 +138,14 @@ class PackageTest(unittest.TestCase):
         )
         self.assertCountEqual([(name, guid.lower()) for name, guid in controls], expected)
 
-    def test_prefab_marker_points_to_the_expected_objects(self):
+    def test_prefab_marker_and_constraint_point_to_the_expected_objects(self):
         runtime = PACKAGE / "Runtime"
         guid = self.read_guid(runtime / "HicpacthBadges.cs.meta")
         prefab = (runtime / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
         objects = {}
         transforms = {}
         markers = []
+        constraints = []
         for block in prefab.split("--- !u!")[1:]:
             header, body = block.split("\n", 1)
             kind, file_id = header.split(" &")
@@ -154,8 +155,11 @@ class PackageTest(unittest.TestCase):
                 transforms[file_id] = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body)[1]
             elif kind == "114" and re.search(rf"m_Script: .*guid: {guid},", body):
                 markers.append(body)
+            elif kind == "114" and "\n  Sources:\n" in body:
+                constraints.append(body)
 
         self.assertEqual(len(markers), 1, "Expected one HicpacthBadges component")
+        references = {}
         for field, name in [
             ("anchorHead", "Above head anchor"),
             ("anchorChest", "Chest anchor"),
@@ -166,6 +170,20 @@ class PackageTest(unittest.TestCase):
                 reference = re.search(rf"^  {field}: \{{fileID: (-?\d+)\}}$", markers[0], re.MULTILINE)
                 self.assertIsNotNone(reference)
                 self.assertEqual(objects.get(transforms.get(reference[1])), name)
+                references[field] = reference[1]
+
+        self.assertEqual(len(constraints), 1, "Expected one badge constraint")
+        constraint = constraints[0]
+        self.assertIn("  m_GameObject: {fileID: " + transforms[references["badges"]] + "}", constraint)
+        self.assertIn("\n    totalLength: 3\n", constraint)
+        for index, field in enumerate(("anchorHead", "anchorChest", "anchorWrist")):
+            with self.subTest(source=index):
+                self.assertIn(
+                    f"    source{index}:\n"
+                    f"      SourceTransform: {{fileID: {references[field]}}}\n"
+                    f"      Weight: {1 if index == 0 else 0}\n",
+                    constraint,
+                )
 
     def test_shipped_avatar_parameters(self):
         runtime = PACKAGE / "Runtime"
