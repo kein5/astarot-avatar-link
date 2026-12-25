@@ -205,3 +205,40 @@ class PackageTest(unittest.TestCase):
                 self.assertEqual(entry["saved"], saved)
                 self.assertEqual(animator[name]["m_Type"], "4" if kind == "Bool" else "3")
                 self.assertEqual(animator[name]["m_Default" + kind], default)
+
+    def test_shipped_fx_layers_and_clips(self):
+        animations = PACKAGE / "Runtime/Animations"
+        fx = (animations / "ASTAROT Avatar Link FX.controller").read_text(encoding="utf-8")
+        objects = {}
+        for block in fx.split("--- !u!")[1:]:
+            header, body = block.split("\n", 1)
+            kind, file_id = header.split(" &")
+            objects[kind, file_id] = body
+
+        expected = {
+            "Show": ("On", {"Off": "Badges Hidden", "On": "Badges Shown"}),
+            "Translating": ("Off", {"Off": "Translating Off", "On": "Translating On"}),
+            "Speaking": ("Off", {"Off": "Speaking Off", "On": "Speaking On"}),
+            "Voice changer": ("Off", {"Off": "Voice Changer Off", "On": "Voice Changer On"}),
+            "Place": ("Above head", {p: f"Place {p}" for p in ("Above head", "Chest", "Left wrist")}),
+        }
+        layers = objects["91", "9100000"].split("  m_AnimatorLayers:\n")[1].split("  - serializedVersion: ")[1:]
+        self.assertEqual(len(layers), len(expected))
+        for layer in layers:
+            name = re.search(r"^    m_Name: 'ASTAROT Badges: (.+)'$", layer, re.MULTILINE)[1]
+            with self.subTest(layer=name):
+                default, clips = expected.pop(name)
+                self.assertIn("\n    m_DefaultWeight: 1\n", layer)
+                machine_id = re.search(r"m_StateMachine: \{fileID: (-?\d+)\}", layer)[1]
+                machine = objects["1107", machine_id]
+                initial = re.search(r"m_DefaultState: \{fileID: (-?\d+)\}", machine)[1]
+                states = re.findall(r"m_State: \{fileID: (-?\d+)\}", machine)
+                self.assertIn(initial, states)
+                for state_id in states:
+                    state = objects["1102", state_id]
+                    label = re.search(r"^  m_Name: (.+)$", state, re.MULTILINE)[1]
+                    if state_id == initial:
+                        self.assertEqual(label, default)
+                    guid = self.read_guid(animations / f"{clips.pop(label)}.anim.meta")
+                    self.assertIn(f"m_Motion: {{fileID: 7400000, guid: {guid},", state)
+                self.assertFalse(clips, "Missing states: " + ", ".join(clips))
