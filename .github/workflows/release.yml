@@ -33,9 +33,11 @@ jobs:
       - name: Read the version
         id: version
         run: |
-          version="$(jq -r '.version // empty' "Packages/$PACKAGE/package.json")"
-          if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'; then
-            echo "::error::Invalid package version in Packages/$PACKAGE/package.json: '$version'."
+          if ! version="$(jq -ser '
+            select(length == 1) | .[0].version | strings |
+            select(test("^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?([+][0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?\\z"))
+          ' "Packages/$PACKAGE/package.json")"; then
+            echo "::error::Invalid package version in Packages/$PACKAGE/package.json. Expected a single version string such as 1.2.3."
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
