@@ -61,7 +61,13 @@ def build(repo: str, token: str | None) -> dict:
     for release in releases(repo, token):
         if release.get("draft"):
             continue
-        assets = {asset["name"]: asset for asset in release.get("assets", [])}
+        files = release.get("assets")
+        if not isinstance(files, list) or not all(
+            isinstance(asset, dict) and isinstance(asset.get("name"), str) and asset["name"]
+            for asset in files
+        ):
+            raise ValueError(f"Invalid assets for GitHub release {release.get('id', 'unknown')}")
+        assets = {asset["name"]: asset for asset in files}
         manifest_asset = assets.get("package.json")
         if manifest_asset is None:
             continue
