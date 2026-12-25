@@ -1,8 +1,9 @@
 name: Release the package
 # Run by hand from develop's merge into main. Zips Packages/io.github.kein5.astarot-avatar-link (package.json
 # at the zip's root, as VPM expects) and publishes a GitHub release named after the version in its
-# package.json, with the zip and the package.json. The listing workflow then adds it to the VPM
-# listing.
+# package.json, with the zip and the package.json. After the release is published, run the
+# "VPM listing (GitHub Pages)" workflow by hand to update the VPM listing. A release published
+# with GITHUB_TOKEN does not trigger other workflows.
 #
 # The release is created as a draft with its assets attached, the draft is checked, and only then
 # is it published. This is the flow GitHub recommends for immutable releases: once a release is

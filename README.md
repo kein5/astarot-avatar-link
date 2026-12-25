@@ -124,7 +124,7 @@ The package is in `Packages/io.github.kein5.astarot-avatar-link`. The developmen
 
 Open pull requests against `develop`, the default branch. We use merge commits for pull requests and reserve `main` for releases.
 
-The **Release the package** workflow publishes a release using the version in `package.json`. The **VPM listing** workflow publishes `index.json` to GitHub Pages.
+The **Release the package** workflow publishes a release using the version in `package.json`. After publishing a release, run the **VPM listing (GitHub Pages)** workflow by hand to publish the updated `index.json` to GitHub Pages.
 
 ## License
 
@@ -268,7 +268,7 @@ Action Menu → Options → OSCを開いてOSCをオンにします。VRChatは�
 
 プルリクエストの送り先は既定のブランチ`develop`です。マージにはマージコミットを使います。`main`はリリース専用です。
 
-「**Release the package**」ワークフローは`package.json`のバージョンでリリースを作成します。「**VPM listing**」ワークフローは`index.json`をGitHub Pagesに公開します。
+「**Release the package**」ワークフローは`package.json`のバージョンでリリースを作成します。リリースを公開したら「**VPM listing (GitHub Pages)**」ワークフローを手動で実行して`index.json`をGitHub Pagesに公開します。
 
 ## ライセンス
 
