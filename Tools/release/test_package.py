@@ -65,6 +65,27 @@ class PackageTest(unittest.TestCase):
                 )
                 self.assertCountEqual(references, expected)
 
+    def test_prefab_menu_icons_match_their_controls(self):
+        runtime = PACKAGE / "Runtime"
+        prefab = (runtime / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
+        icons = {
+            "ASTAROT": "astarot",
+            "Show badges": "show",
+            "Badge position": "place",
+            "Above head": "place-head",
+            "Chest": "place-chest",
+            "Left wrist": "place-wrist",
+        }
+        expected = [
+            (name, self.read_guid(runtime / "Textures" / f"Menu-{icon}.png.meta"))
+            for name, icon in icons.items()
+        ]
+        controls = re.findall(
+            r"^  Control:\n    name: (.+)\n    icon: \{fileID: 2800000, guid: ([0-9a-fA-F]+),",
+            prefab, re.MULTILINE,
+        )
+        self.assertCountEqual([(name, guid.lower()) for name, guid in controls], expected)
+
     def test_prefab_marker_points_to_the_expected_objects(self):
         runtime = PACKAGE / "Runtime"
         guid = self.read_guid(runtime / "HicpacthBadges.cs.meta")
