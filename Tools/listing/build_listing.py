@@ -66,7 +66,7 @@ def build(repo: str, token: str | None) -> dict:
         if manifest_asset is None:
             continue
         manifest = json.loads(fetch(manifest_asset["url"], token, accept="application/octet-stream"))
-        if manifest.get("name") != PACKAGE:
+        if not isinstance(manifest, dict) or manifest.get("name") != PACKAGE:
             continue
         version = manifest.get("version")
         if not isinstance(version, str) or not version:
