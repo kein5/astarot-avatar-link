@@ -12,7 +12,16 @@
 # repositories added. Unity 2022.3.22f1 opens it.
 set -eu
 project=${1:?usage: setup-dev-project.sh <project folder>}
-repo=$(cd "$(dirname "$0")/.." && pwd)
+unset CDPATH
+repo=$(cd -P "$(dirname "$0")/.." && pwd -P)
+mkdir -p "$project"
+project=$(cd -P "$project" && pwd -P)
+case "$project" in
+  "$repo"|"$repo"/*)
+    echo "Choose a Unity project folder outside the repository: $repo" >&2
+    exit 1
+    ;;
+esac
 
 VRCHAT_AVATARS=3.10.6
 NDMF=1.14.8
