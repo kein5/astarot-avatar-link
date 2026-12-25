@@ -64,3 +64,32 @@ class PackageTest(unittest.TestCase):
                     rf"fileid:\s*{file_id},\s*guid:\s*([0-9a-f]+)", source.read_text(encoding="utf-8").lower()
                 )
                 self.assertCountEqual(references, expected)
+
+    def test_prefab_marker_points_to_the_expected_objects(self):
+        runtime = PACKAGE / "Runtime"
+        guid = self.read_guid(runtime / "HicpacthBadges.cs.meta")
+        prefab = (runtime / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
+        objects = {}
+        transforms = {}
+        markers = []
+        for block in prefab.split("--- !u!")[1:]:
+            header, body = block.split("\n", 1)
+            kind, file_id = header.split(" &")
+            if kind == "1":
+                objects[file_id] = re.search(r"^  m_Name: (.*)$", body, re.MULTILINE)[1]
+            elif kind == "4":
+                transforms[file_id] = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body)[1]
+            elif kind == "114" and re.search(rf"m_Script: .*guid: {guid},", body):
+                markers.append(body)
+
+        self.assertEqual(len(markers), 1, "Expected one HicpacthBadges component")
+        for field, name in [
+            ("anchorHead", "Above head anchor"),
+            ("anchorChest", "Chest anchor"),
+            ("anchorWrist", "Left wrist anchor"),
+            ("badges", "Badges"),
+        ]:
+            with self.subTest(field=field):
+                reference = re.search(rf"^  {field}: \{{fileID: (-?\d+)\}}$", markers[0], re.MULTILINE)
+                self.assertIsNotNone(reference)
+                self.assertEqual(objects.get(transforms.get(reference[1])), name)
