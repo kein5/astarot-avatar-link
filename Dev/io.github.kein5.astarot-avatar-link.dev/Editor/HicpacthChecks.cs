@@ -520,10 +520,15 @@ namespace Hicpacth.Dev
             AvatarProcessor.ProcessAvatar(built);
 
             var builtDescriptor = built.GetComponent<VRCAvatarDescriptor>();
-            Check(builtDescriptor.expressionParameters.parameters.Any(p => p.name == "UserCustom"),
-                $"[{name}] existing expression parameters are preserved");
-            Check(builtDescriptor.expressionsMenu.controls.Any(c => c.name == "UserToggle"),
-                $"[{name}] existing menu controls are preserved");
+            CheckExpressionParameters(name, builtDescriptor.expressionParameters);
+            CheckMenu(name, builtDescriptor.expressionsMenu);
+            var custom = builtDescriptor.expressionParameters?.parameters?.FirstOrDefault(p => p.name == "UserCustom");
+            Check(custom != null && custom.valueType == VRCExpressionParameters.ValueType.Bool && custom.networkSynced && custom.saved,
+                $"[{name}] UserCustom remains a synced, saved bool");
+            var toggle = builtDescriptor.expressionsMenu?.controls?.FirstOrDefault(c => c.name == "UserToggle");
+            Check(toggle != null && toggle.type == VRCExpressionsMenu.Control.ControlType.Toggle &&
+                toggle.parameter?.name == "UserCustom" && Mathf.Approximately(toggle.value, 1f),
+                $"[{name}] UserToggle still sets UserCustom to 1");
             var mergedFx = builtDescriptor.baseAnimationLayers.First(l => l.type == VRCAvatarDescriptor.AnimLayerType.FX).animatorController as AnimatorController;
             var ours = mergedFx != null ? mergedFx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray() : new AnimatorControllerLayer[0];
             Check(mergedFx != null && mergedFx.layers.Any(l => l.name == "ExistingLayer") && ours.Length == 5,
