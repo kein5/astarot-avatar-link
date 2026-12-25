@@ -359,26 +359,34 @@ namespace Hicpacth.Dev
             // Where the anchors went.
             var prefabRoot = root.Find("ASTAROT Avatar Link");
             Check(prefabRoot != null, $"[{name}] the prefab's root is still on the avatar");
-            var head = animator.GetBoneTransform(HumanBodyBones.Head);
+            var head = FindBone(animator, HumanBodyBones.Head);
             var chestBone = withUpperChest ? HumanBodyBones.UpperChest : HumanBodyBones.Chest;
-            var chest = animator.GetBoneTransform(chestBone);
-            var lowerArm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            var chest = FindBone(animator, chestBone);
+            var lowerArm = FindBone(animator, HumanBodyBones.LeftLowerArm);
             var anchors = FindAll(root, HicpacthBuilder.AnchorNames);
-            Check(anchors[0] != null && anchors[0].parent == head, $"[{name}] the head anchor is on the head bone");
-            Check(anchors[1] != null && anchors[1].parent == chest, $"[{name}] the chest anchor is on the {chestBone} bone");
-            Check(anchors[2] != null && anchors[2].parent == lowerArm, $"[{name}] the wrist anchor is on the left lower arm");
+            Check(anchors[0] != null && head != null && anchors[0].parent == head, $"[{name}] the head anchor is on the head bone");
+            Check(anchors[1] != null && chest != null && anchors[1].parent == chest, $"[{name}] the chest anchor is on the {chestBone} bone");
+            Check(anchors[2] != null && lowerArm != null && anchors[2].parent == lowerArm, $"[{name}] the wrist anchor is on the left lower arm");
             if (anchors.All(a => a != null))
             {
                 var eye = 1.25f * scale;
                 var expectedHead = root.position + root.up * (eye + 0.24f * scale);
                 Check(Near(anchors[0].position, expectedHead), $"[{name}] the head anchor is 0.24 × size above the eyes, over the head: {anchors[0].position:F3}");
-                var neck = animator.GetBoneTransform(HumanBodyBones.Neck).position;
-                var expectedChest = Vector3.Lerp(chest.position, neck, 0.3f) + root.forward * (0.17f * scale);
-                Check(Near(anchors[1].position, expectedChest), $"[{name}] the chest anchor is in front of the chest, 30% toward the neck: {anchors[1].position:F3}");
-                var hand = animator.GetBoneTransform(HumanBodyBones.LeftHand).position;
-                var towardElbow = (lowerArm.position - hand).normalized;
-                var expectedWrist = hand + towardElbow * (0.07f * scale) + root.up * (0.1f * scale);
-                Check(Near(anchors[2].position, expectedWrist), $"[{name}] the wrist anchor is above the wrist, toward the elbow: {anchors[2].position:F3}");
+                var neck = FindBone(animator, HumanBodyBones.Neck);
+                Check(chest != null && neck != null && Near(anchors[1].position,
+                    Vector3.Lerp(chest.position, neck.position, 0.3f) + root.forward * (0.17f * scale)),
+                    $"[{name}] the chest anchor is in front of the chest, 30% toward the neck: {anchors[1].position:F3}");
+                var hand = FindBone(animator, HumanBodyBones.LeftHand);
+                if (hand == null || lowerArm == null)
+                {
+                    Fail($"[{name}] the wrist position requires both the left hand and lower arm");
+                }
+                else
+                {
+                    var towardElbow = (lowerArm.position - hand.position).normalized;
+                    var expectedWrist = hand.position + towardElbow * (0.07f * scale) + root.up * (0.1f * scale);
+                    Check(Near(anchors[2].position, expectedWrist), $"[{name}] the wrist anchor is above the wrist, toward the elbow: {anchors[2].position:F3}");
+                }
                 Check(anchors.All(a => Quaternion.Angle(a.rotation, root.rotation) < 0.1f),
                     $"[{name}] every anchor keeps the avatar's orientation");
                 Note($"[{name}] anchors: head {anchors[0].position:F3}, chest {anchors[1].position:F3}, wrist {anchors[2].position:F3}");
@@ -425,9 +433,11 @@ namespace Hicpacth.Dev
             var animator = built.GetComponent<Animator>();
 
             var anchors = FindAll(root, HicpacthBuilder.AnchorNames);
-            Check(anchors[0] != null && anchors[0].parent == animator.GetBoneTransform(HumanBodyBones.Head),
+            var head = FindBone(animator, HumanBodyBones.Head);
+            var chest = FindBone(animator, HumanBodyBones.UpperChest);
+            Check(anchors[0] != null && head != null && anchors[0].parent == head,
                 $"[{name}] the head anchor is on the head bone");
-            Check(anchors[1] != null && anchors[1].parent == animator.GetBoneTransform(HumanBodyBones.UpperChest),
+            Check(anchors[1] != null && chest != null && anchors[1].parent == chest,
                 $"[{name}] the chest anchor is on the UpperChest bone");
             Check(anchors[0] != null && Near(anchors[0].position, customHeadPosition) && Quaternion.Angle(anchors[0].rotation, customHeadRotation) < 0.1f,
                 $"[{name}] a hand-placed head anchor keeps its position and rotation");
@@ -453,8 +463,8 @@ namespace Hicpacth.Dev
             var animator = built.GetComponent<Animator>();
 
             var anchors = FindAll(built.transform, HicpacthBuilder.AnchorNames);
-            var spine = animator.GetBoneTransform(HumanBodyBones.Spine);
-            Check(anchors[1] != null && anchors[1].parent == spine,
+            var spine = FindBone(animator, HumanBodyBones.Spine);
+            Check(anchors[1] != null && spine != null && anchors[1].parent == spine,
                 $"[{name}] the chest anchor falls back to Spine when UpperChest and Chest are absent");
 
             var expectedEye = 1.23f * 1.08f;
@@ -564,6 +574,13 @@ namespace Hicpacth.Dev
             Object.DestroyImmediate(existingFx);
             Object.DestroyImmediate(existingParams);
             Object.DestroyImmediate(existingMenu);
+        }
+
+        private static Transform FindBone(Animator animator, HumanBodyBones bone)
+        {
+            return animator != null && animator.avatar != null && animator.avatar.isValid && animator.isHuman
+                ? animator.GetBoneTransform(bone)
+                : null;
         }
 
         private static Transform[] FindAll(Transform root, string[] names)
