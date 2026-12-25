@@ -83,9 +83,11 @@ jobs:
             echo "::error::v$VERSION is not a draft; refusing to continue."
             exit 1
           fi
-          count="$(echo "$info" | jq '.assets | length')"
-          if [ "$count" -ne 2 ]; then
-            echo "::error::Expected 2 assets on the draft of v$VERSION, found $count."
+          zip_name="$PACKAGE-$VERSION.zip"
+          if ! jq -e --arg zip "$zip_name" '
+            (.assets | map(.name) | sort) == ([$zip, "package.json"] | sort)
+          ' <<< "$info" > /dev/null; then
+            echo "::error::Expected exactly $zip_name and package.json on the draft of v$VERSION."
             exit 1
           fi
       - name: Publish the release
