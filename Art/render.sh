@@ -3,6 +3,7 @@
 # Needs rsvg-convert (librsvg), ImageMagick 7 (magick) and the font "Noto Sans CJK JP" (Bold),
 # which draws the translation mark. Run from anywhere: sh Art/render.sh
 set -eu
+unset CDPATH
 here=$(cd "$(dirname "$0")" && pwd)
 out="$here/../Packages/io.github.kein5.astarot-avatar-link/Runtime/Textures"
 work=$(mktemp -d "${TMPDIR:-/tmp}/hicpacth-art.XXXXXX")

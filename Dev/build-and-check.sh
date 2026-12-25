@@ -6,6 +6,7 @@
 # UNITY is the editor to use (default: Unity Hub's 2022.3.22f1). The checks write report.md and
 # pictures of the badges to the output folder, and fail with the editor's exit code.
 set -eu
+unset CDPATH
 project=${1:?usage: build-and-check.sh <project folder> <output folder>}
 out=${2:?usage: build-and-check.sh <project folder> <output folder>}
 unity=${UNITY:-$HOME/Unity/Hub/Editor/2022.3.22f1/Editor/Unity}
