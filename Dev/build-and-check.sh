@@ -22,4 +22,8 @@ out=${out%.}
 echo "Built the assets (log: $out/build.log)"
 "$unity" -batchmode -projectPath "$project" -logFile "$out/checks.log" \
   -executeMethod Hicpacth.Dev.HicpacthChecks.RunFromCommandLine -hicpacthOut "$out"
+if [ ! -f "$out/report.md" ] || [ ! -s "$out/report.md" ]; then
+  echo "Missing or empty check report: $out/report.md (log: $out/checks.log)" >&2
+  exit 1
+fi
 echo "Checks passed (report: $out/report.md)"
