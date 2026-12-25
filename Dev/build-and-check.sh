@@ -11,7 +11,9 @@ project=${1:?usage: build-and-check.sh <project folder> <output folder>}
 out=${2:?usage: build-and-check.sh <project folder> <output folder>}
 unity=${UNITY:-$HOME/Unity/Hub/Editor/2022.3.22f1/Editor/Unity}
 mkdir -p "$out"
-out=$(cd "$out" && pwd)
+# Keep trailing newlines in the folder name through command substitution.
+out=$(cd "$out" && printf '%s.' "$PWD")
+out=${out%.}
 
 "$unity" -batchmode -projectPath "$project" -logFile "$out/build.log" \
   -executeMethod Hicpacth.Dev.HicpacthBuilder.BuildFromCommandLine
