@@ -11,7 +11,9 @@
 # Needs vrc-get (https://github.com/vrc-get/vrc-get) with the VRChat and bd_ (Modular Avatar)
 # repositories added. Unity 2022.3.22f1 opens it.
 set -eu
+# Keep relative paths starting with a dash from being read as options.
 project=${1:?usage: setup-dev-project.sh <project folder>}
+case "$project" in -*) project=./$project ;; esac
 if ! command -v vrc-get >/dev/null 2>&1; then
   echo "Install vrc-get and add it to PATH before creating the Unity project." >&2
   exit 1
