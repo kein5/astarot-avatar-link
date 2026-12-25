@@ -555,7 +555,8 @@ namespace Hicpacth.Dev
             var ours = mergedFx != null ? mergedFx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray() : new AnimatorControllerLayer[0];
             Check(mergedFx != null && mergedFx.layers.Any(l => l.name == "ExistingLayer") && ours.Length == 5,
                 $"[{name}] existing FX layer is kept alongside the five ASTAROT Badges layers");
-            Check(ours.Length == 5 && ours.SelectMany(l => l.stateMachine.states).All(s => s.state.writeDefaultValues),
+            var states = CheckLayerStates(name, ours);
+            Check(ours.Length == 5 && states.Count > 0 && states.All(s => s.writeDefaultValues),
                 $"[{name}] merged ASTAROT Badges states match the avatar's Write Defaults On");
             CheckAnimator(built);
 
@@ -649,6 +650,34 @@ namespace Hicpacth.Dev
                 .FirstOrDefault() as AnimatorController;
         }
 
+        private static List<AnimatorState> CheckLayerStates(string name, AnimatorControllerLayer[] layers)
+        {
+            var states = new List<AnimatorState>();
+            foreach (var layer in layers)
+            {
+                var children = layer.stateMachine != null ? layer.stateMachine.states : null;
+                if (children == null || children.Length == 0)
+                {
+                    Fail($"[{name}] {layer.name} has no states");
+                    continue;
+                }
+                foreach (var child in children)
+                {
+                    if (child.state == null)
+                    {
+                        Fail($"[{name}] {layer.name} has a missing state");
+                        continue;
+                    }
+                    if (child.state.motion == null)
+                    {
+                        Fail($"[{name}] {layer.name} > {child.state.name} has no motion");
+                    }
+                    states.Add(child.state);
+                }
+            }
+            return states;
+        }
+
         private static void CheckFx(string name, AnimatorController fx, GameObject avatar)
         {
             var ours = fx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray();
@@ -666,25 +695,23 @@ namespace Hicpacth.Dev
                 Check(fx.parameters.Any(p => p.name == param && p.type == type), $"[{name}] FX has the parameter {param} ({type}), not renamed");
             }
             var missing = new List<string>();
-            foreach (var layer in ours)
+            var states = CheckLayerStates(name, ours);
+            foreach (var state in states)
             {
-                foreach (var state in layer.stateMachine.states)
+                if (!(state.motion is AnimationClip clip))
                 {
-                    if (!(state.state.motion is AnimationClip clip))
+                    continue;
+                }
+                foreach (var binding in AnimationUtility.GetCurveBindings(clip))
+                {
+                    if (AnimationUtility.GetAnimatedObject(avatar, binding) == null)
                     {
-                        continue;
-                    }
-                    foreach (var binding in AnimationUtility.GetCurveBindings(clip))
-                    {
-                        if (AnimationUtility.GetAnimatedObject(avatar, binding) == null)
-                        {
-                            missing.Add($"{clip.name}: {binding.path} {binding.propertyName}");
-                        }
+                        missing.Add($"{clip.name}: {binding.path} {binding.propertyName}");
                     }
                 }
             }
             Check(missing.Count == 0, $"[{name}] every animated path and property exists on the built avatar" + (missing.Count > 0 ? ": " + string.Join("; ", missing) : ""));
-            var writeDefaults = ours.SelectMany(l => l.stateMachine.states).Select(s => s.state.writeDefaultValues).Distinct().ToArray();
+            var writeDefaults = states.Select(s => s.writeDefaultValues).Distinct().ToArray();
             Note($"[{name}] write defaults of the merged states: {string.Join(", ", writeDefaults)}");
         }
 
