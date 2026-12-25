@@ -64,7 +64,13 @@ cat > "$work/bin/unity" <<'SH'
 set -eu
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    -logFile) touch "$2" ;;
+    -logFile)
+      touch "$2"
+      case "$2" in
+        */build.log) exit "${MOCK_UNITY_BUILD_STATUS:-0}" ;;
+        */checks.log) test "${MOCK_UNITY_CHECK_STATUS:-0}" -eq 0 || exit "$MOCK_UNITY_CHECK_STATUS" ;;
+      esac
+      ;;
     -hicpacthOut) touch "$2/report.md" ;;
   esac
   shift
@@ -78,3 +84,19 @@ for file in build.log checks.log report.md; do
   test -f "$out/$file"
   test ! -e "check results/$file"
 done
+
+status=0
+UNITY="$work/bin/unity" MOCK_UNITY_BUILD_STATUS=17 sh "$work/build-and-check.sh" project failed-build >build.txt || status=$?
+test "$status" -eq 17
+test ! -e failed-build/checks.log
+test ! -e failed-build/report.md
+
+status=0
+UNITY="$work/bin/unity" MOCK_UNITY_CHECK_STATUS=23 sh "$work/build-and-check.sh" project failed-checks >checks.txt || status=$?
+test "$status" -eq 23
+test -f failed-checks/build.log
+test -f failed-checks/checks.log
+if grep -F 'Checks passed' build.txt checks.txt; then
+  echo "A failed run reported success" >&2
+  exit 1
+fi
