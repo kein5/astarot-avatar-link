@@ -16,10 +16,30 @@ grep -F 'Install vrc-get' "$work/error.log"
 grep -Fx original "$work/existing/Packages/manifest.json"
 test ! -e "$work/existing/ProjectSettings"
 
-printf '#!/bin/sh\nexit 0\n' > "$work/bin/vrc-get"
+cat > "$work/bin/vrc-get" <<'SH'
+#!/bin/sh
+set -eu
+if [ -n "${MOCK_VRC_GET_INSTALL_LOG:-}" ]; then
+  printf '%s\n' "$3" >> "$MOCK_VRC_GET_INSTALL_LOG"
+  if [ "$3" = nadena.dev.ndmf ]; then
+    exit 19
+  fi
+fi
+SH
 chmod +x "$work/bin/vrc-get"
 export PATH="$work/bin:$PATH"
+unset MOCK_VRC_GET_INSTALL_LOG
 cd "$work"
+# An NDMF failure must stop setup before Modular Avatar and preserve the exit status.
+status=0
+MOCK_VRC_GET_INSTALL_LOG="$work/install.log" sh repo/Dev/setup-dev-project.sh failed-install >setup.txt || status=$?
+test "$status" -eq 19
+printf '%s\n' com.vrchat.avatars nadena.dev.ndmf | diff -u - install.log
+if grep -F 'Created ' setup.txt; then
+  echo "Setup reported success after a failed install" >&2
+  exit 1
+fi
+
 ln -s repo alias
 
 for path in repo repo/Dev alias/child; do
