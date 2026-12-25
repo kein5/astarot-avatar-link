@@ -33,8 +33,8 @@ jobs:
       - name: Read the version
         id: version
         run: |
-          if ! version="$(jq -ser -f Tools/release/version.jq "Packages/$PACKAGE/package.json")"; then
-            echo "::error::Invalid package version in Packages/$PACKAGE/package.json. Expected a single version string such as 1.2.3."
+          if ! version="$(jq -ser --arg package "$PACKAGE" -f Tools/release/version.jq "Packages/$PACKAGE/package.json")"; then
+            echo "::error::Invalid manifest in Packages/$PACKAGE/package.json. Expected name $PACKAGE and a version such as 1.2.3."
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
