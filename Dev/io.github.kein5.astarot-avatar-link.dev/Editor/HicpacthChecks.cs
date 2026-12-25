@@ -681,13 +681,35 @@ namespace Hicpacth.Dev
                 return;
             }
             var animator = built.GetComponent<Animator>();
+            if (animator == null)
+            {
+                Fail($"[{built.name}] FX: the avatar has no Animator");
+                return;
+            }
+            Transform FindBadge(string path)
+            {
+                var target = built.transform.Find("ASTAROT Avatar Link/" + path);
+                if (target == null)
+                {
+                    Fail($"[{built.name}] FX: missing ASTAROT Avatar Link/{path}");
+                }
+                return target;
+            }
+
+            var badges = FindBadge(HicpacthBuilder.BadgesPath);
+            if (badges == null)
+            {
+                return;
+            }
+            var translating = FindBadge(HicpacthBuilder.TranslatingPath);
+            var speaking = FindBadge(HicpacthBuilder.SpeakingPath);
+            var voiceChanger = FindBadge(HicpacthBuilder.VoiceChangerPath);
+            if (translating == null || speaking == null || voiceChanger == null)
+            {
+                return;
+            }
             animator.runtimeAnimatorController = fx;
             animator.Rebind();
-            var prefabRoot = built.transform.Find("ASTAROT Avatar Link");
-            var badges = prefabRoot.Find(HicpacthBuilder.BadgesPath);
-            var translating = prefabRoot.Find(HicpacthBuilder.TranslatingPath);
-            var speaking = prefabRoot.Find(HicpacthBuilder.SpeakingPath);
-            var voiceChanger = prefabRoot.Find(HicpacthBuilder.VoiceChangerPath);
             var constraint = badges.GetComponent<VRCParentConstraint>();
 
             void Step(float seconds = 0.1f)
@@ -762,8 +784,12 @@ namespace Hicpacth.Dev
                 Note("no graphics device (-nographics): no pictures");
                 return;
             }
-            var prefabRoot = built.transform.Find("ASTAROT Avatar Link");
-            var badges = prefabRoot.Find(HicpacthBuilder.BadgesPath);
+            var badges = built.transform.Find("ASTAROT Avatar Link/" + HicpacthBuilder.BadgesPath);
+            if (badges == null)
+            {
+                Fail($"[{built.name}] cannot render pictures without the badge row");
+                return;
+            }
             var anchors = FindAll(built.transform, HicpacthBuilder.AnchorNames);
             if (anchors.Any(anchor => anchor == null))
             {
