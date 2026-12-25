@@ -34,3 +34,20 @@ done
 sh repo/Dev/setup-dev-project.sh "repo sibling"
 test -s "repo sibling/Packages/manifest.json"
 test -s "repo sibling/ProjectSettings/ProjectVersion.txt"
+
+quoted='repo "test"\folder'
+mv repo "$quoted"
+sh "$quoted/Dev/setup-dev-project.sh" project
+jq -e --arg repo "$(pwd -P)/$quoted" '
+  .dependencies["io.github.kein5.astarot-avatar-link"] == ("file:" + $repo + "/Packages/io.github.kein5.astarot-avatar-link") and
+  .dependencies["io.github.kein5.astarot-avatar-link.dev"] == ("file:" + $repo + "/Dev/io.github.kein5.astarot-avatar-link.dev")
+' project/Packages/manifest.json
+
+invalid=$'repo\n'
+mv "$quoted" "$invalid"
+if sh "$invalid/Dev/setup-dev-project.sh" invalid-project 2>error.log; then
+  echo "Setup accepted a newline in the repository path" >&2
+  exit 1
+fi
+grep -F 'control characters' error.log
+test ! -e invalid-project
