@@ -196,6 +196,7 @@ class BuildTest(unittest.TestCase):
                     {
                         "name": f"{build_listing.PACKAGE}-0.8.0.zip",
                         "url": "https://api.test/ok/zip",
+                        "size": len(zip_bytes),
                         "browser_download_url": "https://dl.test/0.8.0.zip",
                     },
                 ],
@@ -220,6 +221,23 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(list(versions.keys()), ["0.8.0"])
         self.assertEqual(versions["0.8.0"]["url"], "https://dl.test/0.8.0.zip")
         self.assertEqual(versions["0.8.0"]["zipSHA256"], hashlib.sha256(zip_bytes).hexdigest())
+
+    def test_build_rejects_incomplete_downloads_before_listing_a_version(self) -> None:
+        package = build_listing.PACKAGE
+        manifest = json.dumps({"name": package, "version": "1.0.0"}).encode()
+        archive = f"{package}-1.0.0.zip"
+        release = {"assets": [
+            {"name": "package.json", "url": "manifest", "size": len(manifest)},
+            {"name": archive, "url": "archive", "size": 4, "browser_download_url": "https://dl.test/file.zip"},
+        ]}
+        for downloads, asset in [([manifest[:-1]], "package.json"), ([manifest, b"zip"], archive)]:
+            with (
+                mock.patch.object(build_listing, "releases", return_value=[release]),
+                mock.patch.object(build_listing, "fetch", side_effect=downloads),
+                self.assertRaises(ValueError) as error,
+            ):
+                build_listing.build("owner/repo", None)
+            self.assertIn(asset, str(error.exception))
 
     def test_build_rejects_malformed_asset_lists_on_published_releases(self) -> None:
         for release in ({}, {"assets": {}}, {"assets": None}, {"assets": [None]},
