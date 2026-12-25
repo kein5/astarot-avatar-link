@@ -33,10 +33,7 @@ jobs:
       - name: Read the version
         id: version
         run: |
-          if ! version="$(jq -ser '
-            select(length == 1) | .[0].version | strings |
-            select(test("^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?([+][0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?\\z"))
-          ' "Packages/$PACKAGE/package.json")"; then
+          if ! version="$(jq -ser -f Tools/release/version.jq "Packages/$PACKAGE/package.json")"; then
             echo "::error::Invalid package version in Packages/$PACKAGE/package.json. Expected a single version string such as 1.2.3."
             exit 1
           fi
@@ -84,9 +81,7 @@ jobs:
             exit 1
           fi
           zip_name="$PACKAGE-$VERSION.zip"
-          if ! jq -e --arg zip "$zip_name" '
-            (.assets | map(.name) | sort) == ([$zip, "package.json"] | sort)
-          ' <<< "$info" > /dev/null; then
+          if ! jq -e --arg zip "$zip_name" -f Tools/release/assets.jq <<< "$info" > /dev/null; then
             echo "::error::Expected exactly $zip_name and package.json on the draft of v$VERSION."
             exit 1
           fi
