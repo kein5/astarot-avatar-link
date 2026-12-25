@@ -40,6 +40,14 @@ if grep -F 'Created ' setup.txt; then
   exit 1
 fi
 
+# The mock installer leaves the manifest untouched, exposing only setup's writes.
+manifest=failed-install/Packages/vpm-manifest.json
+jq -e '. == {"dependencies": {}, "locked": {}}' "$manifest" >/dev/null
+echo '{"dependencies":{"example":{"version":"1.0.0"}},"locked":{"example":{"version":"1.0.0"}}}' >original.json
+cp original.json "$manifest"
+sh repo/Dev/setup-dev-project.sh failed-install
+cmp original.json "$manifest"
+
 ln -s repo alias
 
 for path in repo repo/Dev alias/child; do
