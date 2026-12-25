@@ -31,6 +31,12 @@ for path in repo repo/Dev alias/child; do
   test ! -e "$path/ProjectSettings"
 done
 
+target=$'existing\n'
+sh repo/Dev/setup-dev-project.sh "$target"
+test -s "$target/Packages/manifest.json"
+grep -Fx original existing/Packages/manifest.json
+test ! -e existing/ProjectSettings
+
 sh repo/Dev/setup-dev-project.sh "repo sibling"
 test -s "repo sibling/Packages/manifest.json"
 test -s "repo sibling/ProjectSettings/ProjectVersion.txt"
