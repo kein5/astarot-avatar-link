@@ -17,7 +17,8 @@ namespace Hicpacth.Dev
     /// settings, the material, the badges' meshes, the animations, the FX controller and the
     /// prefab. Run it again after changing anything here; it keeps the assets' GUIDs.
     ///
-    /// Batch: Unity -batchmode -quit -projectPath &lt;dev project&gt; -executeMethod Hicpacth.Dev.HicpacthBuilder.BuildFromCommandLine
+    /// Batch: Unity -batchmode -projectPath &lt;dev project&gt; -executeMethod Hicpacth.Dev.HicpacthBuilder.BuildFromCommandLine
+    /// (without -quit: it exits by itself, with 1 on error).
     /// </summary>
     public static class HicpacthBuilder
     {
