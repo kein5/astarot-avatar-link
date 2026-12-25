@@ -68,10 +68,12 @@ namespace Hicpacth.Dev
             }
             CheckPrefab(prefab);
 
-            // Two avatars: one with an upper chest at the reference size, one without an upper
-            // chest at 1.5 times the size, to see the fitting and the chest bone's fallback.
+            // Three avatars: one with an upper chest at the reference size, one without an upper
+            // chest at 1.5 times the size, to see the fitting and the chest bone's fallback, and
+            // one made smaller with its root's scale, as people often resize an avatar.
             var built = BuildAndCheck(prefab, "Reference", 1f, withUpperChest: true);
             BuildAndCheck(prefab, "Tall, no upper chest", 1.5f, withUpperChest: false);
+            BuildAndCheck(prefab, "Scaled root", 1f, withUpperChest: true, rootScale: 0.8f);
             if (built != null)
             {
                 CheckAnimator(built);
@@ -192,9 +194,10 @@ namespace Hicpacth.Dev
 
         /// <summary>
         /// A humanoid of about 1.38 m (eyes at 1.25 m) times <paramref name="scale"/>, in a T pose,
-        /// with simple shapes for a body so that the pictures show where the badges are.
+        /// with simple shapes for a body so that the pictures show where the badges are. The root
+        /// then gets <paramref name="rootScale"/>, which scales the finished avatar.
         /// </summary>
-        private static GameObject MakeAvatar(string name, float scale, bool withUpperChest)
+        private static GameObject MakeAvatar(string name, float scale, bool withUpperChest, float rootScale)
         {
             var root = new GameObject(name);
             var armature = new GameObject("Armature");
@@ -265,16 +268,19 @@ namespace Hicpacth.Dev
             animator.avatar = avatar;
             Check(avatar.isValid && avatar.isHuman, $"[{name}] the test avatar is a valid humanoid");
 
+            root.transform.localScale = Vector3.one * rootScale;
+            // The view position is a distance in the world, so it includes the root's scale.
             var descriptor = root.AddComponent<VRCAvatarDescriptor>();
-            descriptor.ViewPosition = new Vector3(0f, 1.25f, 0.07f) * scale;
+            descriptor.ViewPosition = new Vector3(0f, 1.25f, 0.07f) * (scale * rootScale);
             return root;
         }
 
         // ---- Building ----
 
-        private static GameObject BuildAndCheck(GameObject prefab, string name, float scale, bool withUpperChest)
+        private static GameObject BuildAndCheck(GameObject prefab, string name, float scale, bool withUpperChest, float rootScale = 1f)
         {
-            var avatar = MakeAvatar(name, scale, withUpperChest);
+            var avatar = MakeAvatar(name, scale, withUpperChest, rootScale);
+            scale *= rootScale;
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
             Check(instance != null, $"[{name}] the prefab drops onto the avatar's root");
 

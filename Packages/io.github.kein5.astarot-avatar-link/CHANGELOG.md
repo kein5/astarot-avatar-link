@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.8.0 (not released yet)
+## Unreleased
+
+- Fixed the automatic placement on avatars whose root object is scaled. The badges above the head were too low on a scaled-down avatar and too high on a scaled-up one, and the size of the badges was off in every place.
+
+## 0.8.0 (2026-12-06)
 
 The first version, experimental, for ASTAROT 0.8.0.
 
