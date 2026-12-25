@@ -65,6 +65,23 @@ class PackageTest(unittest.TestCase):
                 )
                 self.assertCountEqual(references, expected)
 
+    def test_prefab_menu_actions_match_their_controls(self):
+        prefab = (PACKAGE / "Runtime" / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
+        controls = re.findall(
+            r"^  Control:\n    name: (.+)\n    icon: .*\n    type: (\d+)\n"
+            r"    parameter:\n      name: *(.*)\n    value: (\S+)$",
+            prefab, re.MULTILINE,
+        )
+        toggle, submenu = "102", "103"
+        self.assertCountEqual(controls, [
+            ("ASTAROT", submenu, "", "0"),
+            ("Badge position", submenu, "", "0"),
+            ("Show badges", toggle, "ASTAROT/Badges/Show", "1"),
+            ("Above head", toggle, "ASTAROT/Badges/Place", "0"),
+            ("Chest", toggle, "ASTAROT/Badges/Place", "1"),
+            ("Left wrist", toggle, "ASTAROT/Badges/Place", "2"),
+        ])
+
     def test_prefab_menu_icons_match_their_controls(self):
         runtime = PACKAGE / "Runtime"
         prefab = (runtime / "ASTAROT Avatar Link.prefab").read_text(encoding="utf-8")
