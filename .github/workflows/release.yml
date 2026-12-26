@@ -1,8 +1,14 @@
 name: Release the package
 # Run by hand from develop's merge into main. Zips Packages/io.github.kein5.astarot-avatar-link (package.json
 # at the zip's root, as VPM expects) and publishes a GitHub release named after the version in its
-# package.json, with the zip and the package.json. The listing workflow then adds it to the VPM
-# listing.
+# package.json, with the zip and the package.json. After the release is published, run the
+# "VPM listing (GitHub Pages)" workflow by hand to update the VPM listing. A release published
+# with GITHUB_TOKEN does not trigger other workflows.
+#
+# The release is created as a draft with its assets attached, the draft is checked, and only then
+# is it published. This is the flow GitHub recommends for immutable releases: once a release is
+# published, no assets can be added to it. The zip also gets a build provenance attestation, so
+# anyone can check where it was built with `gh attestation verify`.
 on:
   workflow_dispatch:
 permissions:
@@ -12,34 +18,77 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       PACKAGE: io.github.kein5.astarot-avatar-link
     steps:
+      - name: Refuse branches other than main
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases must run from the main branch (got $GITHUB_REF). Merge develop into main and dispatch this workflow from main."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Read the version
         id: version
-        run: echo "version=$(jq -r .version "Packages/$PACKAGE/package.json")" >> "$GITHUB_OUTPUT"
+        run: |
+          if ! version="$(jq -ser --arg package "$PACKAGE" -f Tools/release/version.jq "Packages/$PACKAGE/package.json")"; then
+            echo "::error::Invalid manifest in Packages/$PACKAGE/package.json. Expected name $PACKAGE and a version such as 1.2.3."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Refuse a version already released
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "::error::v$VERSION is already released. Raise the version in package.json first."
+          if draft="$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [ "$draft" = "true" ]; then
+              echo "::error::v$VERSION has a draft release, for example from a run that failed. Check the draft, delete it, and run this workflow again."
+            else
+              echo "::error::v$VERSION is already released. Raise the version in package.json first."
+            fi
             exit 1
           fi
       - name: Zip the package
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          mkdir -p dist
-          (cd "Packages/$PACKAGE" && zip -r -X "$GITHUB_WORKSPACE/dist/$PACKAGE-$VERSION.zip" .)
+          mkdir dist
+          (cd "Packages/$PACKAGE" && zip -r -X -MM -T "$GITHUB_WORKSPACE/dist/$PACKAGE-$VERSION.zip" .)
           cp "Packages/$PACKAGE/package.json" dist/package.json
-      - name: Publish the release
+      - name: Attest the zip's build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/${{ env.PACKAGE }}-${{ steps.version.outputs.version }}.zip
+      - name: Create the release as a draft
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "ASTAROT Avatar Link $VERSION" \
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "ASTAROT Avatar Link $VERSION" \
             --notes "See CHANGELOG.md in the package. Install through VCC: https://kein5.github.io/astarot-avatar-link/" \
             "dist/$PACKAGE-$VERSION.zip" dist/package.json
+      - name: Check the draft before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          info="$(gh release view "v$VERSION" --json isDraft,assets)"
+          if [ "$(echo "$info" | jq -r .isDraft)" != "true" ]; then
+            echo "::error::v$VERSION is not a draft; refusing to continue."
+            exit 1
+          fi
+          zip_name="$PACKAGE-$VERSION.zip"
+          if ! jq -e --arg zip "$zip_name" -f Tools/release/assets.jq <<< "$info" > /dev/null; then
+            echo "::error::Expected exactly $zip_name and package.json on the draft of v$VERSION."
+            exit 1
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release edit "v$VERSION" --draft=false

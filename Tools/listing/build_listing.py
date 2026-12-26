@@ -17,9 +17,17 @@ import html
 import json
 import os
 import pathlib
+import re
+import tempfile
+import urllib.parse
 import urllib.request
 
 PACKAGE = "io.github.kein5.astarot-avatar-link"
+SEMVER_RE = re.compile(
+    r"^([0-9]+)\.([0-9]+)\.([0-9]+)"
+    r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$"
+)
 LISTING = {
     "name": "ASTAROT Avatar Link",
     "id": "io.github.kein5.astarot-avatar-link",
@@ -30,7 +38,8 @@ LISTING = {
 def fetch(url: str, token: str | None, accept: str = "application/vnd.github+json") -> bytes:
     request = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": "astarot-avatar-link-listing"})
     if token:
-        request.add_header("Authorization", f"Bearer {token}")
+        # Asset downloads redirect to another host, and urllib copies normal headers there.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=60) as response:
         return response.read()
 
@@ -40,10 +49,33 @@ def releases(repo: str, token: str | None) -> list[dict]:
     page = 1
     while True:
         batch = json.loads(fetch(f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}", token))
-        if not batch:
-            return found
+        if not isinstance(batch, list) or not all(isinstance(item, dict) for item in batch):
+            raise ValueError(f"Invalid GitHub releases page {page}: expected an array of objects")
         found.extend(batch)
+        if len(batch) < 100:
+            return found
         page += 1
+
+
+def download_asset(asset: dict, token: str | None) -> bytes:
+    data = fetch(asset["url"], token, accept="application/octet-stream")
+    expected = asset.get("size")
+    if expected is not None and len(data) != expected:
+        raise ValueError(f"{asset['name']}: expected {expected} bytes, received {len(data)}")
+    return data
+
+
+def valid_download_url(url: object) -> bool:
+    if not isinstance(url, str) or any(c.isspace() or not c.isprintable() for c in url):
+        return False
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        return (
+            parsed.scheme == "https" and bool(parsed.hostname)
+            and parsed.port != 0 and bool(parsed.path.strip("/"))
+        )
+    except ValueError:
+        return False
 
 
 def build(repo: str, token: str | None) -> dict:
@@ -52,21 +84,33 @@ def build(repo: str, token: str | None) -> dict:
     for release in releases(repo, token):
         if release.get("draft"):
             continue
-        assets = {asset["name"]: asset for asset in release.get("assets", [])}
+        files = release.get("assets")
+        if not isinstance(files, list) or not all(
+            isinstance(asset, dict) and isinstance(asset.get("name"), str) and asset["name"]
+            for asset in files
+        ):
+            raise ValueError(f"Invalid assets for GitHub release {release.get('id', 'unknown')}")
+        assets = {asset["name"]: asset for asset in files}
         manifest_asset = assets.get("package.json")
         if manifest_asset is None:
             continue
-        manifest = json.loads(fetch(manifest_asset["url"], token, accept="application/octet-stream"))
-        if manifest.get("name") != PACKAGE:
+        manifest = json.loads(download_asset(manifest_asset, token))
+        if not isinstance(manifest, dict) or manifest.get("name") != PACKAGE:
             continue
-        zip_name = f"{PACKAGE}-{manifest['version']}.zip"
+        version = manifest.get("version")
+        if not isinstance(version, str) or not version:
+            continue
+        zip_name = f"{PACKAGE}-{version}.zip"
         zip_asset = assets.get(zip_name)
         if zip_asset is None:
             continue
-        data = fetch(zip_asset["url"], token, accept="application/octet-stream")
-        manifest["url"] = zip_asset["browser_download_url"]
+        url = zip_asset.get("browser_download_url")
+        if not valid_download_url(url):
+            raise ValueError(f"Invalid download URL for {zip_name}")
+        data = download_asset(zip_asset, token)
+        manifest["url"] = url
         manifest["zipSHA256"] = hashlib.sha256(data).hexdigest()
-        versions[manifest["version"]] = manifest
+        versions[version] = manifest
     return {
         **LISTING,
         "url": f"https://{owner.lower()}.github.io/{name}/index.json",
@@ -74,9 +118,24 @@ def build(repo: str, token: str | None) -> dict:
     }
 
 
+def _version_sort_key(version: str) -> tuple:
+    match = SEMVER_RE.fullmatch(version)
+    if match is None:
+        return (0, (), 0, (), version)
+    core = (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    prerelease = match.group(4)
+    if prerelease is None:
+        return (1, core, 1, (), version)
+    parts = tuple(
+        (0, int(part), "") if part.isdigit() else (1, 0, part)
+        for part in prerelease.split(".")
+    )
+    return (1, core, 0, parts, version)
+
+
 def page(listing: dict) -> str:
     url = listing["url"]
-    versions = sorted(listing["packages"][PACKAGE]["versions"], reverse=True)
+    versions = sorted(listing["packages"][PACKAGE]["versions"], key=_version_sort_key, reverse=True)
     items = "".join(f"<li>{html.escape(v)}</li>" for v in versions) or "<li>No release yet.</li>"
     return f"""<!doctype html>
 <html lang="en">
@@ -101,8 +160,14 @@ def main() -> None:
     listing = build(args.repo, os.environ.get("GITHUB_TOKEN"))
     out = pathlib.Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "index.json").write_text(json.dumps(listing, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    (out / "index.html").write_text(page(listing), encoding="utf-8")
+    # Finish both writes before replacing either file in the output directory.
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        staged = pathlib.Path(tmp)
+        index = json.dumps(listing, indent=2, ensure_ascii=False) + "\n"
+        (staged / "index.json").write_text(index, encoding="utf-8")
+        (staged / "index.html").write_text(page(listing), encoding="utf-8")
+        for name in ("index.html", "index.json"):
+            (staged / name).replace(out / name)
     count = len(listing["packages"][PACKAGE]["versions"])
     print(f"Wrote {out / 'index.json'} with {count} version(s)")
 

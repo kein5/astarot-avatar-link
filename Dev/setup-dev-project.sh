@@ -11,8 +11,33 @@
 # Needs vrc-get (https://github.com/vrc-get/vrc-get) with the VRChat and bd_ (Modular Avatar)
 # repositories added. Unity 2022.3.22f1 opens it.
 set -eu
+# Keep relative paths starting with a dash from being read as options.
 project=${1:?usage: setup-dev-project.sh <project folder>}
-repo=$(cd "$(dirname "$0")/.." && pwd)
+case "$project" in -*) project=./$project ;; esac
+if ! command -v vrc-get >/dev/null 2>&1; then
+  echo "Install vrc-get and add it to PATH before creating the Unity project." >&2
+  exit 1
+fi
+unset CDPATH
+# Preserve any trailing newlines until the path has been checked.
+repo=$(cd -P "$(dirname "$0")/.." && printf '%s.' "$PWD")
+repo=${repo%.}
+case "$repo" in
+  *[[:cntrl:]]*)
+    echo "The repository path must not contain control characters." >&2
+    exit 1
+    ;;
+esac
+json_repo=$(printf '%s\n' "$repo" | sed 's/["\\]/\\&/g')
+mkdir -p "$project"
+cd -P "$project"
+project=$PWD
+case "$project" in
+  "$repo"|"$repo"/*)
+    echo "Choose a Unity project folder outside the repository: $repo" >&2
+    exit 1
+    ;;
+esac
 
 VRCHAT_AVATARS=3.10.6
 NDMF=1.14.8
@@ -58,13 +83,12 @@ cat > "$project/Packages/manifest.json" <<JSON
     "com.unity.modules.vr": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0",
-    "io.github.kein5.astarot-avatar-link": "file:$repo/Packages/io.github.kein5.astarot-avatar-link",
-    "io.github.kein5.astarot-avatar-link.dev": "file:$repo/Dev/io.github.kein5.astarot-avatar-link.dev"
+    "io.github.kein5.astarot-avatar-link": "file:$json_repo/Packages/io.github.kein5.astarot-avatar-link",
+    "io.github.kein5.astarot-avatar-link.dev": "file:$json_repo/Dev/io.github.kein5.astarot-avatar-link.dev"
   }
 }
 JSON
 [ -f "$project/Packages/vpm-manifest.json" ] || echo '{"dependencies":{},"locked":{}}' > "$project/Packages/vpm-manifest.json"
-cd "$project"
 vrc-get install --yes com.vrchat.avatars "$VRCHAT_AVATARS"
 vrc-get install --yes nadena.dev.ndmf "$NDMF"
 vrc-get install --yes nadena.dev.modular-avatar "$MODULAR_AVATAR"

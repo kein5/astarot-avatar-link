@@ -17,7 +17,8 @@ namespace Hicpacth.Dev
     /// settings, the material, the badges' meshes, the animations, the FX controller and the
     /// prefab. Run it again after changing anything here; it keeps the assets' GUIDs.
     ///
-    /// Batch: Unity -batchmode -quit -projectPath &lt;dev project&gt; -executeMethod Hicpacth.Dev.HicpacthBuilder.BuildFromCommandLine
+    /// Batch: Unity -batchmode -projectPath &lt;dev project&gt; -executeMethod Hicpacth.Dev.HicpacthBuilder.BuildFromCommandLine
+    /// (without -quit: it exits by itself, with 1 on error).
     /// </summary>
     public static class HicpacthBuilder
     {
@@ -102,9 +103,10 @@ namespace Hicpacth.Dev
             var material = BuildMaterial();
             var meshes = Badges.ToDictionary(spec => spec.Name, BuildMesh);
 
-            var root = BuildHierarchy(material, meshes);
+            var root = new GameObject("ASTAROT Avatar Link");
             try
             {
+                BuildHierarchy(root, material, meshes);
                 var controller = BuildController(root);
                 root.GetComponent<ModularAvatarMergeAnimator>().animator = controller;
                 PrefabUtility.SaveAsPrefabAsset(root, PrefabPath, out var saved);
@@ -150,6 +152,10 @@ namespace Hicpacth.Dev
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.SaveAndReimport();
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) == null)
+            {
+                throw new System.InvalidOperationException("Could not load texture after reimport: " + path);
+            }
         }
 
         private static T SaveAsset<T>(T asset, string path) where T : Object
@@ -262,9 +268,8 @@ namespace Hicpacth.Dev
             return item;
         }
 
-        private static GameObject BuildHierarchy(Material material, IReadOnlyDictionary<string, Mesh> meshes)
+        private static void BuildHierarchy(GameObject root, Material material, IReadOnlyDictionary<string, Mesh> meshes)
         {
-            var root = new GameObject("ASTAROT Avatar Link");
             var marker = root.AddComponent<HicpacthBadges>();
 
             var parameters = root.AddComponent<ModularAvatarParameters>();
@@ -341,7 +346,6 @@ namespace Hicpacth.Dev
             marker.anchorChest = chest;
             marker.anchorWrist = wrist;
             marker.badges = badges.transform;
-            return root;
         }
 
         private static Transform Anchor(GameObject parent, string name, HumanBodyBones bone, Vector3 position)
