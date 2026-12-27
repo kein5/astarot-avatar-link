@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 (2026-12-28)
+
+Experimental. The new badges and phrases require ASTAROT 0.11.0 or later. Without a heartbeat, all badges stay hidden.
+
+- All four badges hide automatically if the ASTAROT heartbeat stops changing for about 10 seconds. They return when the heartbeat changes again, preserving your visibility and position settings.
+- A teal speech bubble shows when synthesized audio is playing, independently of the Speaking badge.
+- Choose **ASTAROT → Phrases** in the Expression Menu to trigger up to 32 phrases. Edit the text in ASTAROT without uploading your avatar again.
+- In Unity, right-click your avatar or one of its children in the Hierarchy and choose **ASTAROT Avatar Link → Add to Avatar** to install the prefab.
+
+The synced parameter budget increases from 12 to 21 bits. Phrase selection stays local.
+
 ## 0.10.0 (2026-12-26)
 
 Experimental, for ASTAROT 0.10.0.
