@@ -65,7 +65,7 @@ Both settings are saved with your avatar.
 
 ### Add the prefab and upload
 
-1. In the Project window, open `Packages/ASTAROT Avatar Link/Runtime`. Drag **ASTAROT Avatar Link.prefab** onto your avatar's root object to make the prefab a child of that object.
+1. In the Hierarchy, right-click your avatar or any of its children and choose **ASTAROT Avatar Link → Add to Avatar**. Unity selects the new prefab instance under the avatar's root. You can also drag **ASTAROT Avatar Link.prefab** from `Packages/ASTAROT Avatar Link/Runtime` onto the avatar's root.
 2. Adjust the badge position if needed, then upload your avatar as usual.
 
 You can leave your existing menu, parameters and animator controller as they are. At build time, Modular Avatar adds the parameters, menu and animator layers and moves the anchors onto the bones.
