@@ -49,18 +49,20 @@ class PackageTest(unittest.TestCase):
         material = runtime / "Materials/Badge.mat"
         controller = runtime / "Animations/ASTAROT Avatar Link FX.controller"
         for source, file_id, pattern, count, uses in [
-            (prefab, 4300000, "Meshes/Badge-*.asset", 3, 1),
-            (prefab, 2100000, "Materials/Badge.mat", 1, 3),
+            (prefab, 4300000, "Meshes/Badge-*.asset", 4, 1),
+            (prefab, 2100000, "Materials/Badge.mat", 1, 4),
             (prefab, 2800000, "Textures/Menu-*.png", 6, 1),
             (prefab, 9100000, "Animations/ASTAROT Avatar Link FX.controller", 1, 1),
             (material, 4800000, "Shaders/Badge.shader", 1, 1),
             (material, 2800000, "Textures/BadgeAtlas.png", 1, 1),
-            (controller, 7400000, "Animations/*.anim", 11, 1),
+            (controller, 7400000, "Animations/*.anim", 15, 1),
         ]:
             with self.subTest(source=source.name, targets=pattern):
                 targets = list(runtime.glob(pattern + ".meta"))
                 self.assertEqual(len(targets), count)
                 expected = [self.read_guid(path) for path in targets] * uses
+                if source == controller:
+                    expected += [self.read_guid(runtime / "Animations/Heartbeat Live.anim.meta")] * 256
                 references = re.findall(
                     rf"fileid:\s*{file_id},\s*guid:\s*([0-9a-f]+)", source.read_text(encoding="utf-8").lower()
                 )
@@ -82,7 +84,7 @@ class PackageTest(unittest.TestCase):
                 owner = re.search(r"m_GameObject: \{fileID: (-?\d+)\}", body)[1]
                 self.assertNotIn(owner, controls)
                 controls[owner] = re.search(r"  Control:\n    name: (.+)", body)[1]
-                if controls[owner] in ("ASTAROT", "Badge position"):
+                if controls[owner] in ("ASTAROT", "Badge position") or controls[owner].startswith("Phrases"):
                     self.assertIn("\n  MenuSource: 1\n", body)
 
         # Each control's parent Transform points to the GameObject hosting its submenu.
@@ -99,6 +101,9 @@ class PackageTest(unittest.TestCase):
             "Above head": "Badge position",
             "Chest": "Badge position",
             "Left wrist": "Badge position",
+            "Phrases": "ASTAROT",
+            **{f"Phrases {i}-{i+7}": "Phrases" for i in range(1, 33, 8)},
+            **{f"Phrase {n}": f"Phrases {i}-{i+7}" for i in range(1, 33, 8) for n in range(i, i+8)},
         })
 
     def test_prefab_menu_actions_match_their_controls(self):
@@ -108,8 +113,11 @@ class PackageTest(unittest.TestCase):
             r"    parameter:\n      name: *(.*)\n    value: (\S+)$",
             prefab, re.MULTILINE,
         )
-        toggle, submenu = "102", "103"
+        button, toggle, submenu = "101", "102", "103"
         self.assertCountEqual(controls, [
+            ("Phrases", submenu, "", "0"),
+            *((f"Phrases {i}-{i+7}", submenu, "", "0") for i in range(1, 33, 8)),
+            *((f"Phrase {n}", button, "ASTAROT/Phrase", str(n)) for n in range(1, 33)),
             ("ASTAROT", submenu, "", "0"),
             ("Badge position", submenu, "", "0"),
             ("Show badges", toggle, "ASTAROT/Badges/Show", "1"),
@@ -206,22 +214,27 @@ class PackageTest(unittest.TestCase):
         expected = {
             "ASTAROT/Translating": ("Bool", "0", "0"),
             "ASTAROT/Speaking": ("Bool", "0", "0"),
+            "ASTAROT/Alive": ("Int", "0", "0"),
+            "ASTAROT/Phrase": ("Int", "0", "0"),
+            "ASTAROT/TTS": ("Bool", "0", "0"),
             "ASTAROT/RVC": ("Bool", "0", "0"),
             "ASTAROT/Badges/Show": ("Bool", "1", "1"),
             "ASTAROT/Badges/Place": ("Int", "0", "1"),
         }
         self.assertCountEqual(declarations, expected)
-        self.assertCountEqual(animator, expected)
+        self.assertCountEqual(animator, expected.keys() - {"ASTAROT/Phrase"})
         for name, (kind, default, saved) in expected.items():
             with self.subTest(parameter=name):
                 entry = declarations[name]
                 self.assertEqual(entry["syncType"], "3" if kind == "Bool" else "1")
-                self.assertEqual(entry["localOnly"], "0")
+                self.assertEqual(entry["localOnly"], "1" if name == "ASTAROT/Phrase" else "0")
                 self.assertEqual(entry["remapTo"], "")
                 self.assertEqual(entry["internalParameter"], "0")
                 self.assertEqual(entry["isPrefix"], "0")
                 self.assertEqual(entry["defaultValue"], default)
                 self.assertEqual(entry["saved"], saved)
+                if name == "ASTAROT/Phrase":
+                    continue
                 self.assertEqual(animator[name]["m_Type"], "4" if kind == "Bool" else "3")
                 self.assertEqual(animator[name]["m_Default" + kind], default)
 
@@ -235,6 +248,11 @@ class PackageTest(unittest.TestCase):
             objects[kind, file_id] = body
 
         expected = {
+            "Heartbeat": ("Waiting", {
+                "Waiting": "Heartbeat Waiting", "Changed": "Heartbeat Live",
+                **{f"Alive {i}": "Heartbeat Live" for i in range(256)},
+            }),
+            "TTS": ("Off", {"Off": "TTS Off", "On": "TTS On"}),
             "Show": ("On", {"Off": "Badges Hidden", "On": "Badges Shown"}),
             "Translating": ("Off", {"Off": "Translating Off", "On": "Translating On"}),
             "Speaking": ("Off", {"Off": "Speaking Off", "On": "Speaking On"}),
@@ -281,6 +299,7 @@ class PackageTest(unittest.TestCase):
             ("Badges", "Badges Hidden", "Badges Shown"),
             ("Badges/Translating", "Translating Off", "Translating On"),
             ("Badges/Speaking", "Speaking Off", "Speaking On"),
+            ("Badges/TTS", "TTS Off", "TTS On"),
             ("Badges/Voice changer", "Voice Changer Off", "Voice Changer On"),
         ]:
             for value, clip in enumerate((off, on)):
@@ -302,6 +321,7 @@ class PackageTest(unittest.TestCase):
             "Translating": "Badge-Translating",
             "Speaking": "Badge-Speaking",
             "Voice changer": "Badge-VoiceChanger",
+            "TTS": "Badge-TTS",
         }
         objects = {}
         filters = {}

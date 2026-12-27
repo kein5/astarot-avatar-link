@@ -92,6 +92,7 @@ namespace Hicpacth.Dev
                 return;
             }
             CheckPrefab(prefab);
+            CheckAddToAvatarMenu(prefab);
 
             // Avatars covering sizing, chest fallbacks, scene pose, manual mode, non-humanoid
             // fallback, and merging into an existing Write Defaults On avatar.
@@ -109,6 +110,26 @@ namespace Hicpacth.Dev
                 CheckAnimator(built);
                 RenderPictures(built);
             }
+        }
+
+        private static void CheckAddToAvatarMenu(GameObject prefab)
+        {
+            var avatar = MakeAvatar("Menu", 1f, true, 0.8f, Vector3.right, Quaternion.Euler(0f, 45f, 0f));
+            Selection.activeGameObject = avatar.transform.GetChild(0).gameObject;
+            Undo.IncrementCurrentGroup();
+            bool executed = EditorApplication.ExecuteMenuItem("GameObject/ASTAROT Avatar Link/Add to Avatar");
+            Check(executed, "Add to Avatar runs from a child of the avatar");
+            if (executed)
+            {
+                var instance = Selection.activeGameObject;
+                Check(instance != null && instance.transform.parent == avatar.transform &&
+                      PrefabUtility.GetCorrespondingObjectFromSource(instance) == prefab &&
+                      !PrefabUtility.HasPrefabInstanceAnyOverrides(instance, false),
+                    "the menu selects the original prefab instance directly under the avatar without overrides");
+                Undo.PerformUndo();
+                Check(avatar.GetComponentInChildren<HicpacthBadges>(true) == null, "Undo removes Avatar Link");
+            }
+            Object.DestroyImmediate(avatar);
         }
 
         private static void Check(bool ok, string what)
@@ -151,6 +172,9 @@ namespace Hicpacth.Dev
                 [HicpacthBuilder.Translating] = (ParameterSyncType.Bool, false, 0f),
                 [HicpacthBuilder.Speaking] = (ParameterSyncType.Bool, false, 0f),
                 [HicpacthBuilder.VoiceChanger] = (ParameterSyncType.Bool, false, 0f),
+                [HicpacthBuilder.Alive] = (ParameterSyncType.Int, false, 0f),
+                [HicpacthBuilder.TTS] = (ParameterSyncType.Bool, false, 0f),
+                [HicpacthBuilder.Phrase] = (ParameterSyncType.Int, false, 0f),
                 [HicpacthBuilder.Show] = (ParameterSyncType.Bool, true, 1f),
                 [HicpacthBuilder.Place] = (ParameterSyncType.Int, true, 0f),
             };
@@ -164,8 +188,8 @@ namespace Hicpacth.Dev
                 foreach (var p in parameters.parameters)
                 {
                     var known = expected.TryGetValue(p.nameOrPrefix, out var e);
-                    Check(known && p.syncType == e.type && p.saved == e.saved && Mathf.Approximately(p.defaultValue, e.value) && !p.localOnly && !p.internalParameter && !p.isPrefix && string.IsNullOrEmpty(p.remapTo),
-                        $"MA Parameters: {p.nameOrPrefix} is {p.syncType}, synced, saved={p.saved}, default {p.defaultValue}, not renamed");
+                    Check(known && p.syncType == e.type && p.saved == e.saved && Mathf.Approximately(p.defaultValue, e.value) && p.localOnly == (p.nameOrPrefix == HicpacthBuilder.Phrase) && !p.internalParameter && !p.isPrefix && string.IsNullOrEmpty(p.remapTo),
+                        $"MA Parameters: {p.nameOrPrefix} is {p.syncType}, localOnly={p.localOnly}, saved={p.saved}, default {p.defaultValue}, not renamed");
                 }
             }
             var merge = prefab.GetComponent<ModularAvatarMergeAnimator>();
@@ -175,9 +199,9 @@ namespace Hicpacth.Dev
             Check(marker != null && marker.placeAutomatically && Mathf.Approximately(marker.size, 1f) && marker.anchorHead && marker.anchorChest && marker.anchorWrist && marker.badges,
                 "the marker places the badges automatically at size 1 and knows its anchors and row");
             var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
-            Check(renderers.Length == 3 && renderers.All(r => !r.gameObject.activeSelf), "three badge renderers, all off in the prefab");
+            Check(renderers.Length == 4 && renderers.All(r => !r.gameObject.activeSelf), "four badge renderers, all off in the prefab");
             Check(renderers.All(r => r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name == "Hicpacth/Badge"), "the badges use the Hicpacth/Badge shader");
-            Check(renderers.Select(r => r.sharedMaterial).Distinct().Count() == 1, "the three badges share one material");
+            Check(renderers.Select(r => r.sharedMaterial).Distinct().Count() == 1, "the four badges share one material");
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(HicpacthBuilder.ShaderPath);
             if (shader == null)
             {
@@ -563,10 +587,10 @@ namespace Hicpacth.Dev
                 $"[{name}] UserToggle still sets UserCustom to 1");
             var mergedFx = FindFx(builtDescriptor);
             var ours = mergedFx != null ? mergedFx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray() : new AnimatorControllerLayer[0];
-            Check(mergedFx != null && mergedFx.layers.Any(l => l.name == "ExistingLayer") && ours.Length == 5,
-                $"[{name}] existing FX layer is kept alongside the five ASTAROT Badges layers");
+            Check(mergedFx != null && mergedFx.layers.Any(l => l.name == "ExistingLayer") && ours.Length == 7,
+                $"[{name}] existing FX layer is kept alongside the seven ASTAROT Badges layers");
             var states = CheckLayerStates(name, ours);
-            Check(ours.Length == 5 && states.Count > 0 && states.All(s => s.writeDefaultValues),
+            Check(ours.Length == 7 && states.Count > 0 && states.All(s => s.writeDefaultValues),
                 $"[{name}] merged ASTAROT Badges states match the avatar's Write Defaults On");
             CheckAnimator(built);
 
@@ -614,18 +638,21 @@ namespace Hicpacth.Dev
                 [HicpacthBuilder.Translating] = (VRCExpressionParameters.ValueType.Bool, false, 0f),
                 [HicpacthBuilder.Speaking] = (VRCExpressionParameters.ValueType.Bool, false, 0f),
                 [HicpacthBuilder.VoiceChanger] = (VRCExpressionParameters.ValueType.Bool, false, 0f),
+                [HicpacthBuilder.Alive] = (VRCExpressionParameters.ValueType.Int, false, 0f),
+                [HicpacthBuilder.TTS] = (VRCExpressionParameters.ValueType.Bool, false, 0f),
+                [HicpacthBuilder.Phrase] = (VRCExpressionParameters.ValueType.Int, false, 0f),
                 [HicpacthBuilder.Show] = (VRCExpressionParameters.ValueType.Bool, true, 1f),
                 [HicpacthBuilder.Place] = (VRCExpressionParameters.ValueType.Int, true, 0f),
             };
             foreach (var pair in expected)
             {
                 var p = entries.FirstOrDefault(x => x?.name == pair.Key);
-                Check(p != null && p.valueType == pair.Value.type && p.networkSynced && p.saved == pair.Value.saved && Mathf.Approximately(p.defaultValue, pair.Value.value),
-                    $"[{name}] expression parameter {pair.Key}: {pair.Value.type}, synced, saved={pair.Value.saved}, default {pair.Value.value}");
+                Check(p != null && p.valueType == pair.Value.type && p.networkSynced == (pair.Key != HicpacthBuilder.Phrase) && p.saved == pair.Value.saved && Mathf.Approximately(p.defaultValue, pair.Value.value),
+                    $"[{name}] expression parameter {pair.Key}: {pair.Value.type}, synced={p?.networkSynced}, saved={pair.Value.saved}, default {pair.Value.value}");
             }
             var ours = entries.Where(p => p?.name != null && expected.ContainsKey(p.name)).ToArray();
-            var bits = ours.Sum(p => p.valueType == VRCExpressionParameters.ValueType.Bool ? 1 : 8);
-            Check(bits == 12, $"[{name}] the prefab's synced parameters cost {bits} bits (3 + 1 + 8)");
+            var bits = ours.Where(p => p.networkSynced).Sum(p => p.valueType == VRCExpressionParameters.ValueType.Bool ? 1 : 8);
+            Check(bits == 21, $"[{name}] the prefab's synced parameters cost {bits} bits (5 + 8 + 8)");
             if (!hasNullEntry)
             {
                 Note($"[{name}] all synced parameters on the test avatar: {parameters.CalcTotalCost()} bits");
@@ -645,6 +672,19 @@ namespace Hicpacth.Dev
             var show = astarot.subMenu.controls?.FirstOrDefault(c => c?.name == "Show badges");
             Check(show != null && show.type == VRCExpressionsMenu.Control.ControlType.Toggle && show.parameter?.name == HicpacthBuilder.Show && Mathf.Approximately(show.value, 1f) && show.icon != null,
                 $"[{name}] ASTAROT > Show badges toggles {HicpacthBuilder.Show}");
+            var phrases = astarot.subMenu.controls?.FirstOrDefault(c => c?.name == "Phrases");
+            var pages = phrases?.subMenu?.controls;
+            Check(phrases?.type == VRCExpressionsMenu.Control.ControlType.SubMenu && pages?.Count == 4,
+                $"[{name}] ASTAROT > Phrases links to four pages");
+            for (var page = 0; page < 4; page++)
+            {
+                var link = pages?.ElementAtOrDefault(page);
+                var buttons = link?.subMenu?.controls;
+                Check(link?.type == VRCExpressionsMenu.Control.ControlType.SubMenu && buttons?.Count == 8 &&
+                    buttons.Select((button, i) => button?.type == VRCExpressionsMenu.Control.ControlType.Button &&
+                        button.parameter?.name == HicpacthBuilder.Phrase && button.value == page * 8 + i + 1).All(ok => ok),
+                    $"[{name}] page {page + 1} has eight consecutive momentary Phrase buttons");
+            }
             var position = astarot.subMenu.controls?.FirstOrDefault(c => c?.name == "Badge position");
             Check(position != null && position.type == VRCExpressionsMenu.Control.ControlType.SubMenu && position.subMenu != null && position.icon != null,
                 $"[{name}] ASTAROT > Badge position is a submenu with its icon");
@@ -698,13 +738,15 @@ namespace Hicpacth.Dev
         private static void CheckFx(string name, AnimatorController fx, GameObject avatar)
         {
             var ours = fx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray();
-            Check(ours.Length == 5, $"[{name}] FX has the five ASTAROT Badges layers ({ours.Length})");
+            Check(ours.Length == 7, $"[{name}] FX has the seven ASTAROT Badges layers ({ours.Length})");
             Check(ours.All(l => l.defaultWeight > 0.99f), $"[{name}] the layers have weight 1");
             foreach (var (param, type) in new[]
             {
                 (HicpacthBuilder.Translating, AnimatorControllerParameterType.Bool),
                 (HicpacthBuilder.Speaking, AnimatorControllerParameterType.Bool),
                 (HicpacthBuilder.VoiceChanger, AnimatorControllerParameterType.Bool),
+                (HicpacthBuilder.Alive, AnimatorControllerParameterType.Int),
+                (HicpacthBuilder.TTS, AnimatorControllerParameterType.Bool),
                 (HicpacthBuilder.Show, AnimatorControllerParameterType.Bool),
                 (HicpacthBuilder.Place, AnimatorControllerParameterType.Int),
             })
@@ -767,7 +809,8 @@ namespace Hicpacth.Dev
             var translating = FindBadge(HicpacthBuilder.TranslatingPath);
             var speaking = FindBadge(HicpacthBuilder.SpeakingPath);
             var voiceChanger = FindBadge(HicpacthBuilder.VoiceChangerPath);
-            if (translating == null || speaking == null || voiceChanger == null)
+            var tts = FindBadge(HicpacthBuilder.TTSPath);
+            if (tts == null || translating == null || speaking == null || voiceChanger == null)
             {
                 return;
             }
@@ -782,7 +825,7 @@ namespace Hicpacth.Dev
                     animator.Update(0.05f);
                 }
             }
-            string State() => $"show={badges.gameObject.activeSelf} translating={translating.gameObject.activeSelf} speaking={speaking.gameObject.activeSelf} voiceChanger={voiceChanger.gameObject.activeSelf}";
+            string State() => $"show={badges.gameObject.activeSelf} translating={translating.gameObject.activeSelf} speaking={speaking.gameObject.activeSelf} voiceChanger={voiceChanger.gameObject.activeSelf} tts={tts.gameObject.activeSelf}";
 
             // VRChat sets each parameter to its expression parameter's default as the avatar loads.
             animator.SetBool(HicpacthBuilder.Show, true);
@@ -791,6 +834,15 @@ namespace Hicpacth.Dev
             Check(badges.gameObject.activeSelf && !translating.gameObject.activeSelf && !speaking.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf,
                 "FX: at first the row is shown and no badge is on (" + State() + ")");
 
+            var renderers = badges.GetComponentsInChildren<MeshRenderer>(true);
+            bool RenderersEnabled(bool live) => renderers.Length == 4 && renderers.All(r => r.enabled == live);
+            animator.SetBool(HicpacthBuilder.TTS, true);
+            Step();
+            Check(RenderersEnabled(false), "FX: no badges before the first heartbeat");
+            animator.SetInteger(HicpacthBuilder.Alive, 17);
+            Step(0.3f);
+            Check(RenderersEnabled(true) && tts.gameObject.activeInHierarchy && !speaking.gameObject.activeSelf, "FX: TTS alone on first heartbeat");
+            animator.SetBool(HicpacthBuilder.TTS, false);
             animator.SetBool(HicpacthBuilder.Translating, true);
             Step();
             Check(translating.gameObject.activeSelf && !speaking.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf, "FX: Translating on shows only the translating badge (" + State() + ")");
@@ -803,18 +855,37 @@ namespace Hicpacth.Dev
             Step();
             Check(voiceChanger.gameObject.activeSelf, "FX: RVC on shows the voice changer badge (" + State() + ")");
 
+            Check(!tts.gameObject.activeSelf, "FX: Speaking does not turn on TTS");
+            animator.SetBool(HicpacthBuilder.TTS, true);
+            Step(6f);
+            animator.SetInteger(HicpacthBuilder.Alive, 255);
+            Step(9.5f);
+            Check(RenderersEnabled(true) && renderers.All(r => r.gameObject.activeInHierarchy), "FX: changed heartbeat extends all four badges");
+            animator.SetInteger(HicpacthBuilder.Alive, 255);
+            Step(1f);
+            Check(RenderersEnabled(false), "FX: repeated value times out after ten seconds");
+            animator.SetInteger(HicpacthBuilder.Alive, 0);
+            Step(0.3f);
+            Check(RenderersEnabled(true) && renderers.All(r => r.gameObject.activeInHierarchy), "FX: wrap to zero restores all four badges");
+            animator.SetBool(HicpacthBuilder.TTS, false);
             animator.SetBool(HicpacthBuilder.Speaking, false);
             Step();
             Check(!speaking.gameObject.activeSelf && Mathf.Approximately(speaking.localScale.x, 1f) && translating.gameObject.activeSelf && voiceChanger.gameObject.activeSelf,
                 "FX: Speaking off hides only the speaking badge and resets its scale (" + State() + ")");
 
             animator.SetBool(HicpacthBuilder.Show, false);
+            Step(11f);
+            Check(RenderersEnabled(false), "FX: heartbeat expires while hidden");
+            animator.SetInteger(HicpacthBuilder.Alive, 42);
+            Step(0.3f);
+            Check(RenderersEnabled(true) && !badges.gameObject.activeSelf, "FX: heartbeat recovery respects Show off");
             Step();
             Check(!badges.gameObject.activeSelf, "FX: Show badges off hides the row (" + State() + ")");
             animator.SetBool(HicpacthBuilder.Show, true);
             Step();
             Check(badges.gameObject.activeSelf && translating.gameObject.activeSelf, "FX: Show badges on shows the row again with its badges (" + State() + ")");
 
+            animator.SetBool(HicpacthBuilder.TTS, true);
             if (constraint == null || constraint.Sources.Count != 3)
             {
                 Fail($"[{built.name}] FX: cannot check badge position without three constraint sources");
@@ -826,15 +897,30 @@ namespace Hicpacth.Dev
                     animator.SetInteger(HicpacthBuilder.Place, i);
                     Step();
                     var weights = Enumerable.Range(0, 3).Select(j => constraint.Sources[j].Weight).ToArray();
-                    Check(Enumerable.Range(0, 3).All(j => Mathf.Approximately(weights[j], i == j ? 1f : 0f)),
+                    Check(tts.gameObject.activeInHierarchy && RenderersEnabled(true) && Enumerable.Range(0, 3).All(j => Mathf.Approximately(weights[j], i == j ? 1f : 0f)),
                         $"FX: Place {i} ({HicpacthBuilder.PlaceNames[i]}) sets the constraint's weights to {string.Join(", ", weights.Select(w => w.ToString("F0")))}");
                 }
             }
 
+            var heartbeat = System.Array.FindIndex(fx.layers, l => l.name == "ASTAROT Badges: Heartbeat");
+            var missed = new List<int>();
+            for (var value = 0; value <= byte.MaxValue; value++)
+            {
+                animator.SetInteger(HicpacthBuilder.Alive, value);
+                Step(0.3f);
+                if (heartbeat < 0 || animator.GetCurrentAnimatorStateInfo(heartbeat).shortNameHash != Animator.StringToHash($"Alive {value}") ||
+                    !RenderersEnabled(true))
+                {
+                    missed.Add(value);
+                }
+            }
+            Check(missed.Count == 0, "FX: all 256 heartbeat states reachable. Missed: " + string.Join(", ", missed));
+
+            animator.SetBool(HicpacthBuilder.TTS, false);
             animator.SetBool(HicpacthBuilder.Translating, false);
             animator.SetBool(HicpacthBuilder.VoiceChanger, false);
             Step();
-            Check(!translating.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf, "FX: all off hides every badge (" + State() + ")");
+            Check(renderers.All(r => !r.gameObject.activeSelf), "FX: all off hides every badge (" + State() + ")");
             animator.runtimeAnimatorController = null;
         }
 
@@ -882,8 +968,8 @@ namespace Hicpacth.Dev
             camera.fieldOfView = 40f;
             camera.nearClipPlane = 0.02f;
 
-            // Pixels close to one of the badges' colors (blue, orange, purple), to tell that they show.
-            var badgeColors = new[] { new Color32(0x2F, 0x6F, 0xED, 255), new Color32(0xE5, 0x65, 0x0B, 255), new Color32(0x8A, 0x44, 0xE0, 255) };
+            // Pixels close to one of the badges' colors (blue, orange, purple, teal), to tell that they show.
+            var badgeColors = new[] { new Color32(0x2F, 0x6F, 0xED, 255), new Color32(0xE5, 0x65, 0x0B, 255), new Color32(0x8A, 0x44, 0xE0, 255), new Color32(0x00, 0x85, 0x71, 255) };
             int BadgePixels(Texture2D image, int which)
             {
                 var target = badgeColors[which];
@@ -934,10 +1020,10 @@ namespace Hicpacth.Dev
                     image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                     image.Apply();
                     File.WriteAllBytes(Path.Combine(_outDir, file), image.EncodeToPNG());
-                    var counts = Enumerable.Range(0, 3).Select(i => BadgePixels(image, i)).ToArray();
+                    var counts = Enumerable.Range(0, badgeColors.Length).Select(i => BadgePixels(image, i)).ToArray();
                     if (expectBadges)
                     {
-                        Check(counts.All(n => n > 150), $"{file}: all three badges show (pixels of each color: {string.Join(", ", counts)})");
+                        Check(counts.All(n => n > 150), $"{file}: all four badges show (pixels of each color: {string.Join(", ", counts)})");
                     }
                     else
                     {
