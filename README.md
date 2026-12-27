@@ -8,7 +8,7 @@
 
 ![Badges above the head from the front, side and back, on the chest and left wrist, and with the fallback shader](Art/preview.png)
 
-<p align="center"><em>All three badges on a test avatar, rendered in Unity with</em> <code>Dev/build-and-check.sh</code></p>
+<p align="center"><em>All four badges on a test avatar, rendered in Unity with</em> <code>Dev/build-and-check.sh</code></p>
 
 [ASTAROT](https://github.com/kein5/astarot) sends its status to VRChat over OSC. The badges use synced avatar parameters so you and the people around you see the same status.
 
@@ -21,6 +21,7 @@ The avatar link feature introduced in ASTAROT 0.8.0 and this prefab are both **e
 | <img src="Art/icons/badge-translating.svg" width="32" alt=""> Blue, "文A" | ASTAROT's translation is on | `ASTAROT/Translating` |
 | <img src="Art/icons/badge-speaking.svg" width="32" alt=""> Orange, a speaker, pulsing | text to speech is being heard | `ASTAROT/Speaking` |
 | <img src="Art/icons/badge-voice-changer.svg" width="32" alt=""> Purple, a mask over a wave | the voice changer (RVC) is running | `ASTAROT/RVC` |
+| <img src="Art/icons/badge-tts.svg" width="32" alt=""> Teal, a speech bubble | synthesized audio is playing, independently of Speaking | `ASTAROT/TTS` |
 
 The custom shader turns the row of badges to face each viewer. Each badge stays in the same spot in the row, so you can tell them apart by position. To check your own badges, look in a mirror or glance down at your left wrist if you wear them there.
 
@@ -33,6 +34,8 @@ The prefab adds an **ASTAROT** submenu to your avatar's menu.
 
 Both settings are saved with your avatar.
 
+Open **ASTAROT → Phrases** and choose one of four pages of eight buttons. Press 1–32 to send the corresponding phrase. Release to return to 0 (no selection) and press again to repeat. Edit the text in ASTAROT without rebuilding the avatar.
+
 ## What you need
 
 | Requirement | Version or budget |
@@ -42,8 +45,8 @@ Both settings are saved with your avatar.
 | VRChat Avatars SDK | `>=3.10.6` |
 | [Modular Avatar](https://modular-avatar.nadena.dev/) | `>=1.18.7 <2.0.0-a` |
 | NDMF | `>=1.14.8 <2.0.0-a` |
-| ASTAROT | 0.8.0 or later, on the same PC as VRChat |
-| Synced parameters | 12 bits (three bools from ASTAROT, one bool and one int from the menu) |
+| ASTAROT | A build with heartbeat support on the same PC as VRChat |
+| Synced parameters | 21 bits (up from 12, +8 for Alive and +1 for TTS). Phrase is local only. |
 
 ## Install
 
@@ -83,9 +86,9 @@ The build looks for `UpperChest`, `Chest` and `Spine` in that order and uses the
 
 ## ASTAROT's settings
 
-1. In ASTAROT 0.8.0 or later, open Settings → **Experimental**. Turn on **Link with your avatar's parameters**. It's off by default.
-2. Leave **Send the app's state** on. The prefab doesn't use **Let the avatar's toggles work ASTAROT** because it has no toggles for that feature yet.
-3. Keep the default names for **Speaking**, **Translating** and **Voice changer** (`ASTAROT/Speaking`, `ASTAROT/Translating`, `ASTAROT/RVC`). The prefab recognizes only these names.
+1. In ASTAROT, open Settings → **Experimental**. Turn on **Link with your avatar's parameters**. It's off by default.
+2. Leave **Send the app’s state** on. To use phrases, enable avatar control in ASTAROT and assign text to the numbered slots there.
+3. Keep the parameter names listed below. Use a build that sends `ASTAROT/Alive` about every two seconds. Without it, the badges stay hidden.
 4. ASTAROT sends the values to its configured OSC destination. If VRChat runs on the same PC, use ASTAROT's defaults of `127.0.0.1` on port `9000`.
 
 ### Enable OSC in VRChat
@@ -99,16 +102,19 @@ Open the Action Menu → Options → OSC and turn on OSC. VRChat keeps a separat
 | `ASTAROT/Translating` | Bool | ASTAROT | Yes | No | off |
 | `ASTAROT/Speaking` | Bool | ASTAROT | Yes | No | off |
 | `ASTAROT/RVC` | Bool | ASTAROT | Yes | No | off |
+| `ASTAROT/TTS` | Bool | ASTAROT | Yes | No | off |
+| `ASTAROT/Alive` | Int | ASTAROT | Yes | No | 0 |
+| `ASTAROT/Phrase` | Int | the menu | No | No | 0 |
 | `ASTAROT/Badges/Show` | Bool | the menu | Yes | Yes | on |
 | `ASTAROT/Badges/Place` | Int | the menu | Yes | Yes | 0 (0 above the head, 1 chest, 2 left wrist) |
 
-The first three rows show the default parameter names ASTAROT sends ([kein5/astarot#1455](https://github.com/kein5/astarot/pull/1455)). ASTAROT also listens for toggles named `ASTAROT/Toggle/...` and `ASTAROT/Lang/...`. This prefab includes neither kind of toggle.
+The badges stay hidden until `Alive` changes. If its value stays the same for about 10 seconds, all four disappear until the next change. This leaves **Show badges** and **Badge position** untouched.
 
 ## How it works
 
-- **The badges.** Three quads share one material and one texture. The FX layers use each badge's parameter to activate or deactivate its object. The badge is visible while the object is active. The custom shader turns the row to face each viewer. If VRChat's safety settings block custom shaders, VRChat uses a fallback shader. It draws each badge on an unlit transparent quad facing the avatar's front. From the front, the badges look the same.
+- **The badges.** Four quads share one material and one texture. The FX layers use each badge's parameter to activate or deactivate its object. The heartbeat layer controls the four mesh renderers together. The custom shader turns the row to face each viewer. If VRChat's safety settings block custom shaders, VRChat uses a fallback shader. It draws each badge on an unlit transparent quad facing the avatar's front. From the front, the badges look the same.
 - **The places.** Modular Avatar's Bone Proxy moves each of the three anchors onto its bone. A VRChat parent constraint makes the row follow one anchor at a time. The **Badge position** parameter sets the constraint's weights.
-- **What it adds to the avatar.** Three mesh renderers, one material, one constraint, five FX layers and 12 bits of synced parameters.
+- **What it adds to the avatar.** Four mesh renderers, one material, one constraint, seven FX layers and 21 bits of synced parameters.
 
 ## Status
 
@@ -144,7 +150,7 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 
 ![頭の上のバッジを正面・横・後ろから見た様子と、胸・左手首・代替シェーダーでの表示](Art/preview.png)
 
-<p align="center"><em><code>Dev/build-and-check.sh</code> でUnityのテスト用アバターに3つのバッジを表示した例です。</em></p>
+<p align="center"><em><code>Dev/build-and-check.sh</code> でUnityのテスト用アバターに4つのバッジを表示した例です。</em></p>
 
 [ASTAROT](https://github.com/kein5/astarot)がOSCでVRChatに状態を送ります。バッジは同期されたアバターパラメーターに連動するので、自分にも周りの人にも同じ状態が見えます。
 
@@ -157,6 +163,7 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 | <img src="Art/icons/badge-translating.svg" width="32" alt=""> 青、「文A」 | ASTAROTの翻訳がオン | `ASTAROT/Translating` |
 | <img src="Art/icons/badge-speaking.svg" width="32" alt=""> 橙、スピーカー、脈打つ | テキスト読み上げが聞こえている | `ASTAROT/Speaking` |
 | <img src="Art/icons/badge-voice-changer.svg" width="32" alt=""> 紫、波の上の仮面 | ボイスチェンジャー（RVC）が動いている | `ASTAROT/RVC` |
+| <img src="Art/icons/badge-tts.svg" width="32" alt=""> 青緑、吹き出し | 合成音声の再生中（Speakingとは独立） | `ASTAROT/TTS` |
 
 カスタムシェーダーが有効なときは、横一列に並んだバッジが見る人のほうを向きます。並び順は固定なので、位置でもバッジを見分けられます。
 
@@ -171,6 +178,8 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 
 どちらの設定もアバターに保存されます。
 
+**ASTAROT → Phrases** からページを選び、1～32の番号を押すと定型文を送れます。1ページ8件、全4ページです。ボタンを離すと0（未選択）に戻り、同じ番号を続けて押せます。文面はASTAROT側で変更でき、アバターの再アップロードは不要です。
+
 ## 必要なもの
 
 | 項目 | バージョン・条件 |
@@ -180,8 +189,8 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 | VRChat Avatars SDK | `>=3.10.6` |
 | [Modular Avatar](https://modular-avatar.nadena.dev/) | `>=1.18.7 <2.0.0-a` |
 | NDMF | `>=1.14.8 <2.0.0-a` |
-| ASTAROT | 0.8.0以降。VRChatと同じPCで使います。 |
-| 同期パラメーター | 12ビット（ASTAROTからの真偽値3つ、メニューの真偽値1つと整数1つ） |
+| ASTAROT | ハートビート対応版。VRChatと同じPCで使います。 |
+| 同期パラメーター | 21ビット（従来の12ビットにAliveが8、TTSが1増加。Phraseはローカル専用） |
 
 ## 導入
 
@@ -223,9 +232,9 @@ Prefabのルートにある **ASTAROT Avatar Link Badges** コンポーネント
 
 ## ASTAROTの設定
 
-1. ASTAROT 0.8.0以降の「設定」→「**実験的機能**」を開きます。「**アバターのパラメーターと連携する**」をオンにします。最初はオフです。
-2. 「**アプリの状態を送る**」はオンのままにします。このPrefabにはまだ操作用のトグルがないため、もう1つの設定「**アバターのトグルでASTAROTを操作する**」は使いません。
-3. 「**読み上げ中**」「**翻訳中**」「**ボイスチェンジャー**」の名前は既定のままにします。このPrefabが認識する名前は`ASTAROT/Speaking`、`ASTAROT/Translating`、`ASTAROT/RVC`だけです。
+1. ASTAROTの「設定」→「**実験的機能**」を開きます。「**アバターのパラメーターと連携する**」をオンにします。最初はオフです。
+2. 「**アプリの状態を送る**」はオンのままにします。定型文を使う場合は、ASTAROT側でアバターからの操作を有効にし、番号ごとに文面を設定します。
+3. 下表のパラメーター名を使ってください。約2秒ごとに`ASTAROT/Alive`の値を変える対応版が必要です。この信号がないとバッジは表示されません。
 4. ASTAROTはOSCの送信先にパラメーターの値を送ります。同じPCでVRChatを使う場合は、ASTAROTの既定の送信先（`127.0.0.1`のポート`9000`）を使います。
 
 ### VRChatでOSCを有効にする
@@ -241,18 +250,21 @@ Action Menu → Options → OSCを開いてOSCをオンにします。VRChatは�
 | `ASTAROT/Translating` | Bool | ASTAROT | する | しない | オフ |
 | `ASTAROT/Speaking` | Bool | ASTAROT | する | しない | オフ |
 | `ASTAROT/RVC` | Bool | ASTAROT | する | しない | オフ |
+| `ASTAROT/TTS` | Bool | ASTAROT | する | しない | オフ |
+| `ASTAROT/Alive` | Int | ASTAROT | する | しない | 0 |
+| `ASTAROT/Phrase` | Int | メニュー | しない | しない | 0 |
 | `ASTAROT/Badges/Show` | Bool | メニュー | する | する | オン |
 | `ASTAROT/Badges/Place` | Int | メニュー | する | する | 0（0は頭の上、1は胸、2は左の手首） |
 
-表の最初の3つはASTAROTが既定で送るパラメーターの名前です（[kein5/astarot#1455](https://github.com/kein5/astarot/pull/1455)）。ASTAROTは`ASTAROT/Toggle/...`と`ASTAROT/Lang/...`という名前のトグルも受け付けます。このPrefabにはどちらのトグルもありません。
+`Alive`の値が初めて変わるまで、バッジは非表示です。約10秒間変化がないと4つとも隠れ、次の変化で表示を再開します。**Show badges** と **Badge position** の設定は維持されます。
 
 ## しくみ
 
-- **バッジ**　板ポリゴン3枚でマテリアルとテクスチャを1つずつ共有します。FXレイヤーがパラメーターの値に応じて各オブジェクトをアクティブにするかどうかを決めます。バッジが表示されるのはオブジェクトがアクティブな間だけです。カスタムシェーダーを使うと、バッジの列が見る人のほうを向きます。
+- **バッジ**　板ポリゴン4枚でマテリアルとテクスチャを1つずつ共有します。FXレイヤーがパラメーターの値に応じて各オブジェクトをアクティブにするかどうかを決めます。バッジが表示されるのはオブジェクトがアクティブな間だけです。カスタムシェーダーを使うと、バッジの列が見る人のほうを向きます。
 
   VRChatのSafety設定でカスタムシェーダーが無効になると、VRChatは代替シェーダーでバッジを描画します。半透明の板はアバターの正面を向き、ライティングの影響を受けません。正面からは同じバッジが見えます。
 - **場所**　Modular AvatarのBone Proxyが3つのアンカーをそれぞれのボーンに移します。バッジの列はVRChatのParent Constraintでアンカーの1つに付いて動きます。コンストレイントの重みは **Badge position** のパラメーターで決まります。
-- **アバターに足すもの**　メッシュレンダラー3つとマテリアル1つ、コンストレイント1つとFXレイヤー5つを追加します。同期パラメーターは12ビット使います。
+- **アバターに足すもの**　メッシュレンダラー4つとマテリアル1つ、コンストレイント1つとFXレイヤー7つを追加します。同期パラメーターは21ビット使います。
 
 ## 状態
 

@@ -34,6 +34,9 @@ namespace Hicpacth.Dev
         public const string Speaking = "ASTAROT/Speaking";
         public const string Translating = "ASTAROT/Translating";
         public const string VoiceChanger = "ASTAROT/RVC";
+        public const string Alive = "ASTAROT/Alive";
+        public const string TTS = "ASTAROT/TTS";
+        public const string Phrase = "ASTAROT/Phrase";
         // The prefab's own parameters, set from the avatar's menu.
         public const string Show = "ASTAROT/Badges/Show";
         public const string Place = "ASTAROT/Badges/Place";
@@ -42,6 +45,7 @@ namespace Hicpacth.Dev
         public const string BadgesPath = "Badges";
         public const string TranslatingPath = "Badges/Translating";
         public const string SpeakingPath = "Badges/Speaking";
+        public const string TTSPath = "Badges/TTS";
         public const string VoiceChangerPath = "Badges/Voice changer";
 
         /// <summary>A badge's diameter and the distance between two badges, at the reference size.</summary>
@@ -67,9 +71,10 @@ namespace Hicpacth.Dev
 
         private static readonly BadgeSpec[] Badges =
         {
-            new BadgeSpec { Name = "Translating", MeshName = "Badge-Translating", Offset = -BadgeSpacing, Cell = new Rect(0f, 0.5f, 0.5f, 0.5f) },
-            new BadgeSpec { Name = "Speaking", MeshName = "Badge-Speaking", Offset = 0f, Cell = new Rect(0.5f, 0.5f, 0.5f, 0.5f) },
-            new BadgeSpec { Name = "Voice changer", MeshName = "Badge-VoiceChanger", Offset = BadgeSpacing, Cell = new Rect(0f, 0f, 0.5f, 0.5f) },
+            new BadgeSpec { Name = "Translating", MeshName = "Badge-Translating", Offset = -1.5f * BadgeSpacing, Cell = new Rect(0f, 0.5f, 0.5f, 0.5f) },
+            new BadgeSpec { Name = "Speaking", MeshName = "Badge-Speaking", Offset = -0.5f * BadgeSpacing, Cell = new Rect(0.5f, 0.5f, 0.5f, 0.5f) },
+            new BadgeSpec { Name = "Voice changer", MeshName = "Badge-VoiceChanger", Offset = 0.5f * BadgeSpacing, Cell = new Rect(0f, 0f, 0.5f, 0.5f) },
+            new BadgeSpec { Name = "TTS", MeshName = "Badge-TTS", Offset = 1.5f * BadgeSpacing, Cell = new Rect(0.5f, 0f, 0.5f, 0.5f) },
         };
 
         public static void BuildFromCommandLine()
@@ -231,7 +236,7 @@ namespace Hicpacth.Dev
 
         private static Texture2D Icon(string name) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexturesRoot}/{name}.png");
 
-        private static ParameterConfig Parameter(string name, ParameterSyncType type, bool saved, float defaultValue)
+        private static ParameterConfig Parameter(string name, ParameterSyncType type, bool saved, float defaultValue, bool localOnly = false)
         {
             return new ParameterConfig
             {
@@ -240,7 +245,7 @@ namespace Hicpacth.Dev
                 internalParameter = false,
                 isPrefix = false,
                 syncType = type,
-                localOnly = false,
+                localOnly = localOnly,
                 defaultValue = defaultValue,
                 saved = saved,
                 hasExplicitDefaultValue = true,
@@ -279,6 +284,9 @@ namespace Hicpacth.Dev
                 Parameter(Translating, ParameterSyncType.Bool, saved: false, defaultValue: 0f),
                 Parameter(Speaking, ParameterSyncType.Bool, saved: false, defaultValue: 0f),
                 Parameter(VoiceChanger, ParameterSyncType.Bool, saved: false, defaultValue: 0f),
+                Parameter(Alive, ParameterSyncType.Int, saved: false, defaultValue: 0f),
+                Parameter(TTS, ParameterSyncType.Bool, saved: false, defaultValue: 0f),
+                Parameter(Phrase, ParameterSyncType.Int, saved: false, defaultValue: 0f, localOnly: true),
                 // From the menu: synced and saved, the badges shown above the head at first.
                 Parameter(Show, ParameterSyncType.Bool, saved: true, defaultValue: 1f),
                 Parameter(Place, ParameterSyncType.Int, saved: true, defaultValue: 0f),
@@ -291,7 +299,6 @@ namespace Hicpacth.Dev
             merge.deleteAttachedAnimator = true;
             merge.layerPriority = 0;
 
-            // The menu: ASTAROT > Show badges, Badge position > Above head, Chest, Left wrist.
             var menu = Child(root, "Menu");
             menu.AddComponent<ModularAvatarMenuInstaller>();
             var menuItem = MenuItem(menu, VRCExpressionsMenu.Control.ControlType.SubMenu, null, 0f, Icon("Menu-astarot"));
@@ -304,6 +311,21 @@ namespace Hicpacth.Dev
             for (var i = 0; i < PlaceNames.Length; i++)
             {
                 MenuItem(Child(position, PlaceNames[i]), VRCExpressionsMenu.Control.ControlType.Toggle, Place, i, Icon(placeIcons[i]));
+            }
+
+            var phrases = Child(menu, "Phrases");
+            MenuItem(phrases, VRCExpressionsMenu.Control.ControlType.SubMenu, null, 0f, null);
+            for (var first = 1; first <= 32; first += 8)
+            {
+                var page = Child(phrases, $"Phrases {first}-{first + 7}");
+                MenuItem(page, VRCExpressionsMenu.Control.ControlType.SubMenu, null, 0f, null);
+                for (var number = first; number < first + 8; number++)
+                {
+                    // Button returns to zero on release so the same phrase can be sent again.
+                    var button = MenuItem(Child(page, $"Phrase {number}"), VRCExpressionsMenu.Control.ControlType.Button, Phrase, number, null);
+                    button.isSaved = false;
+                    button.isSynced = false;
+                }
             }
 
             // The anchors: where the row can be. The build fits them to the avatar (BadgePlacement)
@@ -415,6 +437,9 @@ namespace Hicpacth.Dev
             var voiceChangerOff = SaveClip(Clip("Voice Changer Off", (Active(VoiceChangerPath), Constant(0f))));
             var voiceChangerOn = SaveClip(Clip("Voice Changer On", (Active(VoiceChangerPath), Constant(1f))));
 
+            var ttsOff = SaveClip(Clip("TTS Off", (Active(TTSPath), Constant(0f))));
+            var ttsOn = SaveClip(Clip("TTS On", (Active(TTSPath), Constant(1f))));
+
             // Speaking pulses while it is on, so that it reads as "now"; the others hold still.
             var scale = new[] { "m_LocalScale.x", "m_LocalScale.y", "m_LocalScale.z" }
                 .Select(p => EditorCurveBinding.FloatCurve(SpeakingPath, typeof(Transform), p)).ToArray();
@@ -457,6 +482,11 @@ namespace Hicpacth.Dev
             controller.AddParameter(new AnimatorControllerParameter { name = Show, type = AnimatorControllerParameterType.Bool, defaultBool = true });
             controller.AddParameter(new AnimatorControllerParameter { name = Place, type = AnimatorControllerParameterType.Int, defaultInt = 0 });
 
+            controller.AddParameter(Alive, AnimatorControllerParameterType.Int);
+            controller.AddParameter(TTS, AnimatorControllerParameterType.Bool);
+
+            HeartbeatLayer(controller);
+            BoolLayer(controller, "ASTAROT Badges: TTS", TTS, ttsOff, ttsOn, startOn: false);
             BoolLayer(controller, "ASTAROT Badges: Show", Show, badgesHidden, badgesShown, startOn: true);
             BoolLayer(controller, "ASTAROT Badges: Translating", Translating, translatingOff, translatingOn, startOn: false);
             BoolLayer(controller, "ASTAROT Badges: Speaking", Speaking, speakingOff, speakingOn, startOn: false);
@@ -515,6 +545,45 @@ namespace Hicpacth.Dev
             Instant(toOff);
             toOff.AddCondition(AnimatorConditionMode.IfNot, 0f, parameter);
 
+            controller.AddLayer(new AnimatorControllerLayer { name = name, stateMachine = machine, defaultWeight = 1f });
+        }
+
+        private static void HeartbeatLayer(AnimatorController controller)
+        {
+            // Gate the renderers independently of Show and the four status objects.
+            // A non-looping clip holds its last (hidden) key until the value changes.
+            var timeout = AnimationCurve.Constant(0f, 10f, 1f);
+            timeout.MoveKey(1, new Keyframe(10f, 0f));
+            AnimationUtility.SetKeyRightTangentMode(timeout, 0, AnimationUtility.TangentMode.Constant);
+            AnimationClip Gate(string clipName, AnimationCurve curve) => SaveClip(Clip(clipName,
+                Badges.Select(b => (EditorCurveBinding.FloatCurve(BadgesPath + "/" + b.Name, typeof(MeshRenderer), "m_Enabled"), curve)).ToArray()));
+            var waiting = Gate("Heartbeat Waiting", Constant(0f));
+            var live = Gate("Heartbeat Live", timeout);
+
+            const string name = "ASTAROT Badges: Heartbeat";
+            var machine = StateMachine(controller, name);
+            var initial = State(machine, "Waiting", waiting, new Vector3(260f, 0f));
+            machine.defaultState = initial;
+            var changed = State(machine, "Changed", live, new Vector3(260f, 100f));
+
+            void OnChange(AnimatorState state, int previous)
+            {
+                var transition = state.AddTransition(changed);
+                Instant(transition);
+                transition.AddCondition(AnimatorConditionMode.NotEqual, previous, Alive);
+            }
+
+            // Animator conditions compare against constants. Remember the last synced byte
+            // in the state itself so only one condition runs between beats, even remotely.
+            OnChange(initial, 0);
+            for (var value = 0; value <= byte.MaxValue; value++)
+            {
+                var state = State(machine, $"Alive {value}", live, new Vector3(520f + value % 16 * 230f, value / 16 * 80f));
+                var select = changed.AddTransition(state);
+                Instant(select);
+                select.AddCondition(AnimatorConditionMode.Equals, value, Alive);
+                OnChange(state, value);
+            }
             controller.AddLayer(new AnimatorControllerLayer { name = name, stateMachine = machine, defaultWeight = 1f });
         }
 
