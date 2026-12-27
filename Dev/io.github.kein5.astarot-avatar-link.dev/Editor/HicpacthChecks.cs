@@ -92,6 +92,7 @@ namespace Hicpacth.Dev
                 return;
             }
             CheckPrefab(prefab);
+            CheckAddToAvatarMenu(prefab);
 
             // Avatars covering sizing, chest fallbacks, scene pose, manual mode, non-humanoid
             // fallback, and merging into an existing Write Defaults On avatar.
@@ -109,6 +110,26 @@ namespace Hicpacth.Dev
                 CheckAnimator(built);
                 RenderPictures(built);
             }
+        }
+
+        private static void CheckAddToAvatarMenu(GameObject prefab)
+        {
+            var avatar = MakeAvatar("Menu", 1f, true, 0.8f, Vector3.right, Quaternion.Euler(0f, 45f, 0f));
+            Selection.activeGameObject = avatar.transform.GetChild(0).gameObject;
+            Undo.IncrementCurrentGroup();
+            bool executed = EditorApplication.ExecuteMenuItem("GameObject/ASTAROT Avatar Link/Add to Avatar");
+            Check(executed, "Add to Avatar runs from a child of the avatar");
+            if (executed)
+            {
+                var instance = Selection.activeGameObject;
+                Check(instance != null && instance.transform.parent == avatar.transform &&
+                      PrefabUtility.GetCorrespondingObjectFromSource(instance) == prefab &&
+                      !PrefabUtility.HasPrefabInstanceAnyOverrides(instance, false),
+                    "the menu selects the original prefab instance directly under the avatar without overrides");
+                Undo.PerformUndo();
+                Check(avatar.GetComponentInChildren<HicpacthBadges>(true) == null, "Undo removes Avatar Link");
+            }
+            Object.DestroyImmediate(avatar);
         }
 
         private static void Check(bool ok, string what)
