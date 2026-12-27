@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#ja">日本語</a> &nbsp;·&nbsp; <a href="#what-you-need">Requirements</a> &nbsp;·&nbsp; <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#astarots-settings">OSC setup</a> &nbsp;·&nbsp; <a href="#parameters">Parameters</a> &nbsp;·&nbsp; <a href="#development">Development</a></p>
 
-<p align="center"> <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.10.0-2f6fed" alt="Package 0.10.0"></a> <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16836b" alt="MIT License"></a> </p>
+<p align="center"> <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.11.0-2f6fed" alt="Package 0.11.0"></a> <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16836b" alt="MIT License"></a> </p>
 
 ![Badges above the head from the front, side and back, on the chest and left wrist, and with the fallback shader](Art/preview.png)
 
@@ -45,7 +45,7 @@ Open **ASTAROT → Phrases** and choose one of four pages of eight buttons. Pres
 | VRChat Avatars SDK | `>=3.10.6` |
 | [Modular Avatar](https://modular-avatar.nadena.dev/) | `>=1.18.7 <2.0.0-a` |
 | NDMF | `>=1.14.8 <2.0.0-a` |
-| ASTAROT | A build with heartbeat support on the same PC as VRChat |
+| ASTAROT | 0.11.0 or later, on the same PC as VRChat |
 | Synced parameters | 21 bits (up from 12, +8 for Alive and +1 for TTS). Phrase is local only. |
 
 ## Install
@@ -86,8 +86,8 @@ The build looks for `UpperChest`, `Chest` and `Spine` in that order and uses the
 
 ## ASTAROT's settings
 
-1. In ASTAROT, open Settings → **Experimental**. Turn on **Link with your avatar's parameters**. It's off by default.
-2. Leave **Send the app’s state** on. To use phrases, enable avatar control in ASTAROT and assign text to the numbered slots there.
+1. Add the **Avatar Link** node to your ASTAROT workflow and enable it.
+2. To use phrases, assign text to the numbered slots in the workflow and confirm the consent prompt for phrase support.
 3. Keep the parameter names listed below. Use a build that sends `ASTAROT/Alive` about every two seconds. Without it, the badges stay hidden.
 4. ASTAROT sends the values to its configured OSC destination. If VRChat runs on the same PC, use ASTAROT's defaults of `127.0.0.1` on port `9000`.
 
@@ -146,7 +146,7 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 
 <p align="center"><a href="#en">English</a> &nbsp;·&nbsp; <a href="#必要なもの">必要なもの</a> &nbsp;·&nbsp; <a href="#導入">導入</a> &nbsp;·&nbsp; <a href="#astarotの設定">OSC設定</a> &nbsp;·&nbsp; <a href="#パラメーター">パラメーター</a> &nbsp;·&nbsp; <a href="#開発">開発</a></p>
 
-<p align="center"> <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.10.0-2f6fed" alt="Package 0.10.0"></a> <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16836b" alt="MIT License"></a> </p>
+<p align="center"> <a href="Packages/io.github.kein5.astarot-avatar-link/package.json"><img src="https://img.shields.io/badge/package-0.11.0-2f6fed" alt="Package 0.11.0"></a> <a href="Dev/setup-dev-project.sh"><img src="https://img.shields.io/badge/Unity-2022.3-555555" alt="Unity 2022.3"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16836b" alt="MIT License"></a> </p>
 
 ![頭の上のバッジを正面・横・後ろから見た様子と、胸・左手首・代替シェーダーでの表示](Art/preview.png)
 
@@ -189,7 +189,7 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 | VRChat Avatars SDK | `>=3.10.6` |
 | [Modular Avatar](https://modular-avatar.nadena.dev/) | `>=1.18.7 <2.0.0-a` |
 | NDMF | `>=1.14.8 <2.0.0-a` |
-| ASTAROT | ハートビート対応版。VRChatと同じPCで使います。 |
+| ASTAROT | 0.11.0以降。VRChatと同じPCで使います。 |
 | 同期パラメーター | 21ビット（従来の12ビットにAliveが8、TTSが1増加。Phraseはローカル専用） |
 
 ## 導入
@@ -232,8 +232,8 @@ Prefabのルートにある **ASTAROT Avatar Link Badges** コンポーネント
 
 ## ASTAROTの設定
 
-1. ASTAROTの「設定」→「**実験的機能**」を開きます。「**アバターのパラメーターと連携する**」をオンにします。最初はオフです。
-2. 「**アプリの状態を送る**」はオンのままにします。定型文を使う場合は、ASTAROT側でアバターからの操作を有効にし、番号ごとに文面を設定します。
+1. ASTAROTのワークフローに **Avatar Link** ノードを追加し、有効にします。
+2. 定型文を使う場合は、ワークフローで番号ごとに文面を設定し、定型文の利用に関する確認画面で同意します。
 3. 下表のパラメーター名を使ってください。約2秒ごとに`ASTAROT/Alive`の値を変える対応版が必要です。この信号がないとバッジは表示されません。
 4. ASTAROTはOSCの送信先にパラメーターの値を送ります。同じPCでVRChatを使う場合は、ASTAROTの既定の送信先（`127.0.0.1`のポート`9000`）を使います。
 
