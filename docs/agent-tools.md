@@ -78,3 +78,12 @@ The [poteto-mode guide](https://github.com/backnotprop/pstack/blob/94ebba6275c36
 | `touten-gate/scripts/touten_check.py` | `3106dba1f296657411762eb6f87d5adf6dd59c65a1db0602fecb159e55dd3574` |
 | `breaks-gate/SKILL.md` | `eb87733b66a5833c8a587111394041fa382fe3dde47745718935350874598ac2` |
 | `breaks-gate/scripts/breaks_check.py` | `107b791b3f4e6cca828e018bac57afaf2a35f47f1f75270ee10784a67432881d` |
+
+## Repository tools and skills
+
+- [release](../skills/release/SKILL.md) covers the package bump, tag and GitHub release, manual VPM listing dispatch and public download checks. The agent discovery directories link to `skills/`.
+- Review [mise.toml](../mise.toml), then run `mise trust`, `mise install` and `mise run check` from the repository root. Use a full clone for the same history coverage as CI. Keep the hk package reference in [hk.pkl](../hk.pkl) aligned with the mise pin.
+- Run individual tasks with `mise run check:workflows` (actionlint with ShellCheck), `check:shell` (tracked shell scripts), `check:hooks` (hk validation), `check:secrets` (gitleaks on HEAD and its ancestors) or `check:vulns` (OSV queries for GitHub Actions and supported dependency files). OSV-Scanner does not resolve Unity VPM version ranges.
+- To install hooks in this clone, activate mise in your shell and run `mise run setup:hooks`. Gitleaks reads staged changes. ShellCheck and actionlint read the working copies of changed files. Cocogitto checks the commit message. To test without installing, run `mise exec -- hk run pre-commit --all` (gitleaks still reads the index).
+- On Linux, `mise run check:meta` checks the shipped and development UPM packages for missing or dangling metadata without autofix. `mise run check:dotnet` prints the active SDK version. It does not build Unity assemblies.
+- `mise run check:vpm` needs Bash, jq and network access to VRChat and bd_ package repositories and downloads. It resolves the shipped manifest's VPM ranges with vrc-get in a temporary Linux project, checks that every direct dependency is locked and removes the project and isolated settings on exit. The resolved versions can change as packages are published. The development project keeps its own fixed versions. All three tasks run as part of `mise run check`.
