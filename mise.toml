@@ -7,3 +7,30 @@ min_version = "2026.11.14"
 [tools]
 python = "3.14.10"
 cocogitto = "7.0.0"
+actionlint = "1.7.12"
+shellcheck = "0.11.0"
+gitleaks = "8.30.1"
+osv-scanner = "2.7.1"
+hk = "2.14.0"
+
+[tasks."check:workflows"]
+run = "actionlint -pyflakes= -shellcheck=shellcheck"
+
+[tasks."check:shell"]
+run = "git ls-files -z -- '*.sh' | xargs -0 shellcheck --"
+
+[tasks."check:hooks"]
+run = "hk validate"
+
+[tasks."check:secrets"]
+run = "gitleaks git --redact --no-banner --log-opts=HEAD ."
+
+[tasks."check:vulns"]
+# Include workflow dependencies alongside the default extractors.
+run = "osv-scanner scan source --x-plugins github/actions,lockfile,sbom,directory -r ."
+
+[tasks.check]
+depends = ["check:*"]
+
+[tasks."setup:hooks"]
+run = "hk install"
