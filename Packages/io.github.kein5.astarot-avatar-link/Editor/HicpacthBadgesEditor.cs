@@ -17,6 +17,7 @@ namespace Hicpacth.Editor
             serializedObject.Update();
             EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.placeAutomatically)));
             EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.size)));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.useParticles)));
             using (new EditorGUI.DisabledScope(true))
             {
                 EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.anchorHead)));

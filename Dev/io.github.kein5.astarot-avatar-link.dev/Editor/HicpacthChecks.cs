@@ -109,6 +109,21 @@ namespace Hicpacth.Dev
             {
                 CheckAnimator(built);
                 RenderPictures(built);
+                Object.DestroyImmediate(built);
+            }
+
+            var particles = BuildAndCheck(prefab, "Particles", 1f, withUpperChest: true, keepBuilt: true, particles: true);
+            if (particles != null)
+            {
+                var row = particles.transform.Find("ASTAROT Avatar Link/" + HicpacthBuilder.BadgesPath);
+                var renderers = row.GetComponentsInChildren<ParticleSystemRenderer>(true);
+                Check(renderers.Length == 4 && row.GetComponentsInChildren<MeshRenderer>(true).Length == 0 &&
+                    row.GetComponentsInChildren<MeshFilter>(true).Length == 0, "only particle renderers remain on the row");
+                Check(renderers.Select(r => r.sharedMaterial).Distinct().Count() == 1 &&
+                    renderers.All(r => r.GetComponent<ParticleSystem>().main.maxParticles == 1),
+                    "the badges share one material and allow at most one particle each");
+                CheckAnimator(particles);
+                RenderPictures(particles, "particles-");
             }
         }
 
@@ -196,7 +211,7 @@ namespace Hicpacth.Dev
             Check(merge != null && merge.animator != null && merge.layerType == VRCAvatarDescriptor.AnimLayerType.FX && merge.pathMode == MergeAnimatorPathMode.Relative && merge.matchAvatarWriteDefaults,
                 "MA Merge Animator merges the controller into FX, relative paths, matching the avatar's write defaults");
             var marker = prefab.GetComponent<HicpacthBadges>();
-            Check(marker != null && marker.placeAutomatically && Mathf.Approximately(marker.size, 1f) && marker.anchorHead && marker.anchorChest && marker.anchorWrist && marker.badges,
+            Check(marker != null && !marker.useParticles && marker.placeAutomatically && Mathf.Approximately(marker.size, 1f) && marker.anchorHead && marker.anchorChest && marker.anchorWrist && marker.badges,
                 "the marker places the badges automatically at size 1 and knows its anchors and row");
             var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
             Check(renderers.Length == 4 && renderers.All(r => !r.gameObject.activeSelf), "four badge renderers, all off in the prefab");
@@ -353,13 +368,15 @@ namespace Hicpacth.Dev
             float rootScale = 1f,
             Vector3 rootPosition = default,
             Quaternion? rootRotation = null,
-            bool keepBuilt = false)
+            bool keepBuilt = false,
+            bool particles = false)
         {
             var avatar = MakeAvatar(name, scale, withUpperChest, rootScale, rootPosition, rootRotation ?? Quaternion.identity);
             scale *= rootScale;
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
             Check(instance != null, $"[{name}] the prefab drops onto the avatar's root");
 
+            instance.GetComponent<HicpacthBadges>().useParticles = particles;
             var built = Object.Instantiate(avatar);
             built.name = name + " (built)";
             avatar.SetActive(false);
@@ -834,7 +851,7 @@ namespace Hicpacth.Dev
             Check(badges.gameObject.activeSelf && !translating.gameObject.activeSelf && !speaking.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf,
                 "FX: at first the row is shown and no badge is on (" + State() + ")");
 
-            var renderers = badges.GetComponentsInChildren<MeshRenderer>(true);
+            var renderers = badges.GetComponentsInChildren<Renderer>(true);
             bool RenderersEnabled(bool live) => renderers.Length == 4 && renderers.All(r => r.enabled == live);
             animator.SetBool(HicpacthBuilder.TTS, true);
             Step();
@@ -926,7 +943,7 @@ namespace Hicpacth.Dev
 
         // ---- Pictures ----
 
-        private static void RenderPictures(GameObject built)
+        private static void RenderPictures(GameObject built, string prefix = "")
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
@@ -949,6 +966,13 @@ namespace Hicpacth.Dev
             foreach (Transform badge in badges)
             {
                 badge.gameObject.SetActive(true);
+                if (badge.TryGetComponent<ParticleSystem>(out var system))
+                {
+                    system.Simulate(0.1f);
+                    Check(system.particleCount == 1, $"{badge.name} emits one particle on activation");
+                    system.Simulate(30f, withChildren: false, restart: false);
+                    Check(system.particleCount == 1, $"{badge.name} stays visible after 30 seconds");
+                }
             }
             var constraint = badges.GetComponent<VRCParentConstraint>();
             if (constraint != null)
@@ -970,16 +994,29 @@ namespace Hicpacth.Dev
 
             // Pixels close to one of the badges' colors (blue, orange, purple, teal), to tell that they show.
             var badgeColors = new[] { new Color32(0x2F, 0x6F, 0xED, 255), new Color32(0xE5, 0x65, 0x0B, 255), new Color32(0x8A, 0x44, 0xE0, 255), new Color32(0x00, 0x85, 0x71, 255) };
-            int BadgePixels(Texture2D image, int which)
+            (int count, float center) BadgePixels(Color32[] pixels, int which)
             {
                 var target = badgeColors[which];
-                return image.GetPixels32().Count(p => Mathf.Abs(p.r - target.r) + Mathf.Abs(p.g - target.g) + Mathf.Abs(p.b - target.b) < 60);
+                var width = camera.targetTexture.width;
+                var count = 0;
+                var sum = 0f;
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    var p = pixels[i];
+                    if (Mathf.Abs(p.r - target.r) + Mathf.Abs(p.g - target.g) + Mathf.Abs(p.b - target.b) < 60)
+                    {
+                        count++;
+                        sum += i % width;
+                    }
+                }
+                return (count, sum / Mathf.Max(1, count));
             }
 
             void Shot(string file, int place, Vector3 eye, Vector3 target, bool fallback = false, bool expectBadges = true)
             {
+                file = prefix + file;
                 badges.SetPositionAndRotation(anchors[place].position, anchors[place].rotation);
-                var renderers = badges.GetComponentsInChildren<MeshRenderer>(true);
+                var renderers = badges.GetComponentsInChildren<Renderer>(true);
                 var previousActive = RenderTexture.active;
                 var previousTarget = camera.targetTexture;
                 Material[] originals = null;
@@ -1020,9 +1057,13 @@ namespace Hicpacth.Dev
                     image.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                     image.Apply();
                     File.WriteAllBytes(Path.Combine(_outDir, file), image.EncodeToPNG());
-                    var counts = Enumerable.Range(0, badgeColors.Length).Select(i => BadgePixels(image, i)).ToArray();
+                    var pixels = image.GetPixels32();
+                    var stats = Enumerable.Range(0, badgeColors.Length).Select(i => BadgePixels(pixels, i)).ToArray();
+                    var counts = stats.Select(s => s.count).ToArray();
                     if (expectBadges)
                     {
+                        Check(Enumerable.Range(1, stats.Length - 1).All(i => stats[i - 1].center < stats[i].center),
+                            $"{file}: translating, speaking, voice changer and TTS appear in order from left to right");
                         Check(counts.All(n => n > 150), $"{file}: all four badges show (pixels of each color: {string.Join(", ", counts)})");
                     }
                     else
@@ -1063,7 +1104,9 @@ namespace Hicpacth.Dev
             Shot("05-wrist-own-view.png", 2, new Vector3(-0.15f, 1.5f, 0.35f), anchors[2].position);
             Shot("06-head-front-fallback.png", 0, new Vector3(0.3f, 1.4f, 1.9f), new Vector3(0f, 1.25f, 0f), fallback: true);
             Shot("07-head-side-fallback.png", 0, new Vector3(1.9f, 1.45f, 0.3f), new Vector3(0f, 1.3f, 0f), fallback: true, expectBadges: false);
-            Check(File.Exists(Path.Combine(_outDir, "01-head-front.png")), "the pictures were rendered");
+            Object.DestroyImmediate(camera.gameObject);
+            Object.DestroyImmediate(light.gameObject);
+            Check(File.Exists(Path.Combine(_outDir, prefix + "01-head-front.png")), "the pictures were rendered");
         }
     }
 }
