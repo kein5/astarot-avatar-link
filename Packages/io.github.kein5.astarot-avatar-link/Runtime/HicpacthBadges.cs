@@ -26,6 +26,9 @@ namespace Hicpacth
         [Range(0.25f, 4f)]
         public float size = 1f;
 
+        [Tooltip("Build each badge as one view-aligned mesh particle. Check the resulting performance rank in the VRChat SDK.")]
+        public bool useParticles;
+
         /// <summary>The objects the build works on, set in the prefab.</summary>
         public Transform anchorHead;
         public Transform anchorChest;

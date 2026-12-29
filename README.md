@@ -73,12 +73,13 @@ Open **ASTAROT → Phrases** and choose one of four pages of eight buttons. Pres
 
 You can leave your existing menu, parameters and animator controller as they are. At build time, Modular Avatar adds the parameters, menu and animator layers and moves the anchors onto the bones.
 
-### Where the badges go
+### Badge position and rendering
 
-Select the prefab's root to find two settings on the **ASTAROT Avatar Link Badges** component.
+Select the prefab's root to find these settings on the **ASTAROT Avatar Link Badges** component.
 
 - **Place automatically** is on by default. At build time, the prefab uses the avatar's bones and view position to place the badges above the head, in front of the upper chest and above the left wrist. The badges scale with the avatar's height.
 - **Size** multiplies the badge size by the value you set.
+- **Use Particles** is off by default. Turn it on to replace the four mesh renderers at build time with four particle systems, each holding one stationary mesh particle. Both modes use four material slots. Check the performance rank in the VRChat SDK before uploading. The extra particle systems can lower the rank, and viewers who block particles may see no badges.
 
 To place the badges by hand, turn off **Place automatically** and put your avatar in its usual pose. Under `Anchors`, move each object to where you want the center of the row to appear. `Above head anchor` follows the head, `Chest anchor` follows the torso and `Left wrist anchor` follows the left lower arm.
 
@@ -112,9 +113,9 @@ The badges stay hidden until `Alive` changes. If its value stays the same for ab
 
 ## How it works
 
-- **The badges.** Four quads share one material and one texture. The FX layers use each badge's parameter to activate or deactivate its object. The heartbeat layer controls the four mesh renderers together. The custom shader turns the row to face each viewer. If VRChat's safety settings block custom shaders, VRChat uses a fallback shader. It draws each badge on an unlit transparent quad facing the avatar's front. From the front, the badges look the same.
+- **The badges.** Four quads share one material and one texture. The FX layers use each badge's parameter to activate or deactivate its object. The heartbeat layer controls all four renderers together. By default the shader turns the row toward each viewer. With a fallback shader the meshes face the avatar's front. In particle mode Unity aligns the row to the view even with a fallback shader.
 - **The places.** Modular Avatar's Bone Proxy moves each of the three anchors onto its bone. A VRChat parent constraint makes the row follow one anchor at a time. The **Badge position** parameter sets the constraint's weights.
-- **What it adds to the avatar.** Four mesh renderers, one material, one constraint, seven FX layers and 21 bits of synced parameters.
+- **What it adds to the avatar.** Four mesh renderers or four particle systems, one shared material, one constraint, seven FX layers and 21 bits of synced parameters.
 
 ## Status
 
@@ -217,12 +218,15 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 
 既存のメニューやパラメーター、アニメーターコントローラーを直接編集する必要はありません。ビルド時にModular Avatarがパラメーターとメニュー、アニメーターのレイヤーを追加します。アンカーもこのときにボーンへ移します。
 
-### バッジの場所
+### バッジの場所と表示方式
 
-Prefabのルートにある **ASTAROT Avatar Link Badges** コンポーネントの設定は次の2つです。
+Prefabのルートで **ASTAROT Avatar Link Badges** コンポーネントを選びます。
 
 - **Place automatically**（最初はオン）で自動配置を切り替えます。オンにすると、ビルド時にボーンとビューポジションをもとにバッジの位置を決めます。配置先は頭の上、胸の上部の手前、左の手首の上です。大きさはアバターの身長に合わせて調整します。
 - **Size** でバッジの大きさに掛ける倍率を指定します。
+- **Use Particles**（初期設定はオフ）をオンにすると、ビルド時に4つのメッシュレンダラーを4つのパーティクルシステムに置き換えます。各システムは静止した粒子を1つ表示します。
+
+どちらの方式もマテリアルスロットを4つ使います。パーティクルシステムが増えるとランクが下がる場合があるので、アップロード前にVRChat SDKで確認してください。パーティクルを非表示にしている人にはバッジが見えないことがあります。
 
 手動で配置するには、**Place automatically** をオフにしてアバターをいつもの姿勢にします。次に`Anchors`の下にある各オブジェクトをバッジの列の中心にしたい場所へ移動します。
 
@@ -260,11 +264,11 @@ Action Menu → Options → OSCを開いてOSCをオンにします。VRChatは�
 
 ## しくみ
 
-- **バッジ**　板ポリゴン4枚でマテリアルとテクスチャを1つずつ共有します。FXレイヤーがパラメーターの値に応じて各オブジェクトをアクティブにするかどうかを決めます。バッジが表示されるのはオブジェクトがアクティブな間だけです。カスタムシェーダーを使うと、バッジの列が見る人のほうを向きます。
+- **バッジ**　板ポリゴン4枚でマテリアルとテクスチャを1つずつ共有します。FXレイヤーが各バッジの表示を切り替え、`Alive`の変化が止まると4つとも隠します。
 
-  VRChatのSafety設定でカスタムシェーダーが無効になると、VRChatは代替シェーダーでバッジを描画します。半透明の板はアバターの正面を向き、ライティングの影響を受けません。正面からは同じバッジが見えます。
+  通常はシェーダーがバッジの列を各ユーザーのほうに向けます。代替シェーダーではメッシュ版はアバターの正面を向きます。パーティクル版はUnityが向きを調整するので、代替シェーダーでも見る人のほうを向きます。
 - **場所**　Modular AvatarのBone Proxyが3つのアンカーをそれぞれのボーンに移します。バッジの列はVRChatのParent Constraintでアンカーの1つに付いて動きます。コンストレイントの重みは **Badge position** のパラメーターで決まります。
-- **アバターに足すもの**　メッシュレンダラー4つとマテリアル1つ、コンストレイント1つとFXレイヤー7つを追加します。同期パラメーターは21ビット使います。
+- **アバターに足すもの**　どちらの方式でもコンストレイントを1つ、FXレイヤーを7つ追加します。同期パラメーターは21ビット使います。
 
 ## 状態
 
