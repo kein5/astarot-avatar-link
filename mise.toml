@@ -12,6 +12,9 @@ shellcheck = "0.11.0"
 gitleaks = "8.30.1"
 osv-scanner = "2.7.1"
 hk = "2.14.0"
+dotnet = "10.0.405"
+"github:vrc-get/vrc-get" = { version = "1.9.3", bin = "vrc-get" }
+"aqua:DeNA/unity-meta-check/unity-meta-check" = "4.0.1"
 
 [tasks."check:workflows"]
 run = "actionlint -pyflakes= -shellcheck=shellcheck"
@@ -34,3 +37,16 @@ depends = ["check:*"]
 
 [tasks."setup:hooks"]
 run = "hk install"
+
+[tasks."check:meta"]
+run = [
+  "unity-meta-check -upm-package Packages/io.github.kein5.astarot-avatar-link",
+  "unity-meta-check -upm-package Dev/io.github.kein5.astarot-avatar-link.dev",
+]
+
+[tasks."check:dotnet"]
+run = "dotnet --version"
+
+[tasks."check:vpm"]
+description = "Resolve the shipped manifest in a temporary Unity project on Linux"
+run = "bash Tools/check-vpm.sh"
