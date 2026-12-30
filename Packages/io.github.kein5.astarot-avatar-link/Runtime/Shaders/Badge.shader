@@ -7,8 +7,8 @@
 // the avatar sees them, so X is turned back here.
 //
 // Where custom shaders are blocked, VRChat draws the fallback (VRCFallback): an unlit transparent
-// quad that faces the avatar's front. Whether a badge shows is set by its object being active, not
-// by this shader, so the fallback shows the same state.
+// quad that faces the avatar's front. Visibility comes from blend shapes or object activation,
+// so the fallback shows the same state.
 Shader "Hicpacth/Badge"
 {
     Properties

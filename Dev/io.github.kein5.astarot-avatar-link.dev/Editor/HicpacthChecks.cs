@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using nadena.dev.modular_avatar.core;
 using nadena.dev.ndmf;
 using UnityEditor;
@@ -11,6 +12,8 @@ using UnityEngine;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using VRC.SDK3.Dynamics.Constraint.Components;
+using VRC.SDKBase.Validation.Performance;
+using VRC.SDKBase.Validation.Performance.Stats;
 
 namespace Hicpacth.Dev
 {
@@ -29,7 +32,7 @@ namespace Hicpacth.Dev
         private static int _failures;
         private static string _outDir;
 
-        public static void RunFromCommandLine()
+        public static async void RunFromCommandLine()
         {
             var args = System.Environment.GetCommandLineArgs();
             var index = System.Array.IndexOf(args, "-hicpacthOut");
@@ -37,7 +40,7 @@ namespace Hicpacth.Dev
             var code = 1;
             try
             {
-                code = Run(_outDir);
+                code = await Run(_outDir);
             }
             catch (System.Exception e)
             {
@@ -50,16 +53,16 @@ namespace Hicpacth.Dev
         }
 
         [MenuItem("Tools/ASTAROT Avatar Link (development)/Run the checks")]
-        public static void RunFromMenu()
+        public static async void RunFromMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
             {
                 return;
             }
-            Run(Path.GetFullPath("Logs/hicpacth-checks"));
+            await Run(Path.GetFullPath("Logs/hicpacth-checks"));
         }
 
-        public static int Run(string outDir)
+        public static async Task<int> Run(string outDir)
         {
             _outDir = outDir;
             Lines.Clear();
@@ -67,7 +70,7 @@ namespace Hicpacth.Dev
             Directory.CreateDirectory(outDir);
             try
             {
-                RunChecks();
+                await RunChecks();
             }
             catch (System.Exception e)
             {
@@ -81,7 +84,7 @@ namespace Hicpacth.Dev
             return _failures == 0 ? 0 : 1;
         }
 
-        private static void RunChecks()
+        private static async Task RunChecks()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -107,10 +110,18 @@ namespace Hicpacth.Dev
             CheckWriteDefaultsOnMerge(prefab);
             if (built != null)
             {
+                CheckPlaceCandidate(built.GetComponent<VRCAvatarDescriptor>());
+                CheckRanks(built, true);
                 CheckAnimator(built);
-                RenderPictures(built);
+                await RenderPictures(built);
                 Object.DestroyImmediate(built);
             }
+
+            var separate = BuildAndCheck(prefab, "Separate", 1f, true, keepBuilt: true, separate: true);
+            CheckRanks(separate, false);
+            CheckAnimator(separate);
+            Object.DestroyImmediate(separate);
+            CheckInstallations(prefab);
 
             var particles = BuildAndCheck(prefab, "Particles", 1f, withUpperChest: true, keepBuilt: true, particles: true);
             if (particles != null)
@@ -123,7 +134,8 @@ namespace Hicpacth.Dev
                     renderers.All(r => r.GetComponent<ParticleSystem>().main.maxParticles == 1),
                     "the badges share one material and allow at most one particle each");
                 CheckAnimator(particles);
-                RenderPictures(particles, "particles-");
+                await RenderPictures(particles, "particles-");
+                Object.DestroyImmediate(particles);
             }
         }
 
@@ -211,7 +223,7 @@ namespace Hicpacth.Dev
             Check(merge != null && merge.animator != null && merge.layerType == VRCAvatarDescriptor.AnimLayerType.FX && merge.pathMode == MergeAnimatorPathMode.Relative && merge.matchAvatarWriteDefaults,
                 "MA Merge Animator merges the controller into FX, relative paths, matching the avatar's write defaults");
             var marker = prefab.GetComponent<HicpacthBadges>();
-            Check(marker != null && !marker.useParticles && marker.placeAutomatically && Mathf.Approximately(marker.size, 1f) && marker.anchorHead && marker.anchorChest && marker.anchorWrist && marker.badges,
+            Check(marker != null && !marker.useParticles && !marker.separateMeshes && marker.installation == HicpacthBadges.Installation.Switchable && marker.placeAutomatically && Mathf.Approximately(marker.size, 1f) && marker.anchorHead && marker.anchorChest && marker.anchorWrist && marker.badges,
                 "the marker places the badges automatically at size 1 and knows its anchors and row");
             var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
             Check(renderers.Length == 4 && renderers.All(r => !r.gameObject.activeSelf), "four badge renderers, all off in the prefab");
@@ -369,7 +381,7 @@ namespace Hicpacth.Dev
             Vector3 rootPosition = default,
             Quaternion? rootRotation = null,
             bool keepBuilt = false,
-            bool particles = false)
+            bool particles = false, bool separate = false)
         {
             var avatar = MakeAvatar(name, scale, withUpperChest, rootScale, rootPosition, rootRotation ?? Quaternion.identity);
             scale *= rootScale;
@@ -377,6 +389,7 @@ namespace Hicpacth.Dev
             Check(instance != null, $"[{name}] the prefab drops onto the avatar's root");
 
             instance.GetComponent<HicpacthBadges>().useParticles = particles;
+            instance.GetComponent<HicpacthBadges>().separateMeshes = separate;
             var built = Object.Instantiate(avatar);
             built.name = name + " (built)";
             avatar.SetActive(false);
@@ -452,6 +465,122 @@ namespace Hicpacth.Dev
             }
             Object.DestroyImmediate(built);
             return null;
+        }
+
+        // Probe only a copy. Unity serialization cannot test VRChat's saved data migration
+        // or network sync between clients, so the shipped parameter stays at eight bits.
+        private static void CheckPlaceCandidate(VRCAvatarDescriptor descriptor)
+        {
+            var original = descriptor.expressionParameters;
+            var candidate = Object.Instantiate(original);
+            var restored = ScriptableObject.CreateInstance<VRCExpressionParameters>();
+            try
+            {
+                var place = candidate.parameters.Single(p => p.name == HicpacthBuilder.Place);
+                place.bitWidth = 2;
+                EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(candidate), restored);
+                var read = restored.parameters.Single(p => p.name == HicpacthBuilder.Place);
+                var menu = descriptor.expressionsMenu.controls.Single(c => c.name == "ASTAROT").subMenu;
+                var choices = menu.controls.Single(c => c.name == "Badge position").subMenu.controls;
+                Check(read.bitWidth == 2 && read.valueType == VRCExpressionParameters.ValueType.Int &&
+                    read.GetRepresentationByType() == VRCExpressionParameters.Parameter.ValueRepresentation.Unsigned &&
+                    read.saved && read.networkSynced && read.defaultValue == 0 &&
+                    choices.All(c => c.parameter.name == read.name && c.value >= 0 && c.value < (1 << read.bitWidth)) &&
+                    original.CalcTotalCost() - restored.CalcTotalCost() == 6,
+                    "Place candidate: unsigned 2-bit SDK round trip preserves flags, covers all three choices and saves six bits");
+                Check(original.parameters.Single(p => p.name == HicpacthBuilder.Place).bitWidth == 8,
+                    "the live Place parameter remains eight bits pending VRChat client checks");
+            }
+            finally
+            {
+                Object.DestroyImmediate(candidate);
+                Object.DestroyImmediate(restored);
+            }
+        }
+
+        private static void CheckRanks(GameObject built, bool combined)
+        {
+            // The reference avatar has seven basic meshes with one slot each. Add six
+            // temporary renderers to exercise the Medium/Poor boundary as well.
+            var extra = new GameObject("Extra slots");
+            extra.transform.SetParent(built.transform, false);
+            foreach (var slots in new[] { 7, 13 })
+            {
+                if (slots == 13)
+                {
+                    var source = built.GetComponentInChildren<MeshFilter>();
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var obj = new GameObject("Extra");
+                        obj.transform.SetParent(extra.transform, false);
+                        obj.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+                        obj.AddComponent<MeshRenderer>().sharedMaterial = source.GetComponent<MeshRenderer>().sharedMaterial;
+                    }
+                }
+                var stats = new AvatarPerformanceStats(false);
+                AvatarPerformance.CalculatePerformanceStats(built.name, built, stats, false);
+                var rank = stats.GetPerformanceRatingForCategory(AvatarPerformanceCategory.Overall);
+                var expected = slots == 7 ? (combined ? PerformanceRating.Good : PerformanceRating.Medium)
+                    : (combined ? PerformanceRating.Medium : PerformanceRating.Poor);
+                Check(stats.materialCount == slots + (combined ? 1 : 4) && stats.skinnedMeshCount == (combined ? 1 : 0) &&
+                    rank == expected, $"{built.name}: {slots} slots -> {stats.materialCount}, skinned {stats.skinnedMeshCount}, rank {rank}");
+            }
+            Object.DestroyImmediate(extra);
+        }
+
+        private static void CheckInstallations(GameObject prefab)
+        {
+            foreach (HicpacthBadges.Installation mode in System.Enum.GetValues(typeof(HicpacthBadges.Installation)))
+            {
+                if (mode == HicpacthBadges.Installation.Switchable) continue;
+                var avatar = MakeAvatar("Fixed " + mode, 1f, true, 1f, Vector3.zero, Quaternion.identity);
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, avatar.transform);
+                instance.GetComponent<HicpacthBadges>().installation = mode;
+                var built = Object.Instantiate(avatar);
+                Object.DestroyImmediate(avatar);
+                AvatarProcessor.ProcessAvatar(built);
+                var descriptor = built.GetComponent<VRCAvatarDescriptor>();
+                var ours = descriptor.expressionParameters.parameters.Where(p => p.name.StartsWith("ASTAROT/")).ToArray();
+                var budget = Object.Instantiate(descriptor.expressionParameters);
+                budget.parameters = ours;
+                Check(budget.CalcTotalCost() == (mode == HicpacthBadges.Installation.PhrasesOnly ? 0 : 13),
+                    $"{mode}: synced cost {budget.CalcTotalCost()} bits");
+                Object.DestroyImmediate(budget);
+                var controls = descriptor.expressionsMenu.controls.Single(c => c.name == "ASTAROT").subMenu.controls;
+                var buttons = controls.Single(c => c.name == "Phrases").subMenu.controls.SelectMany(c => c.subMenu.controls);
+                Check(buttons.Select(c => (int)c.value).SequenceEqual(Enumerable.Range(1, 32)) &&
+                    !ours.Single(p => p.name == HicpacthBuilder.Phrase).networkSynced, $"{mode}: all 32 local phrase buttons");
+                var fx = FindFx(descriptor);
+                var layers = fx.layers.Where(l => l.name.StartsWith("ASTAROT Badges")).ToArray();
+                Check(!ours.Any(p => p.name == HicpacthBuilder.Place) && !fx.parameters.Any(p => p.name == HicpacthBuilder.Place) &&
+                    !controls.Any(c => c.name == "Badge position") && !built.GetComponentInChildren<VRCParentConstraint>(true),
+                    $"{mode}: no position parameter, menu or constraint");
+                var row = built.GetComponentsInChildren<Transform>(true).SingleOrDefault(t => t.name == "Badges");
+                if (mode == HicpacthBadges.Installation.PhrasesOnly)
+                {
+                    Check(row == null && layers.Length == 0 && ours.Length == 1 && controls.Count == 1,
+                        "only phrases remain without badge FX or geometry");
+                }
+                else
+                {
+                    var bone = mode == HicpacthBadges.Installation.AboveHead ? HumanBodyBones.Head :
+                        mode == HicpacthBadges.Installation.Chest ? HumanBodyBones.UpperChest : HumanBodyBones.LeftLowerArm;
+                    var animator = built.GetComponent<Animator>();
+                    Check(ours.Length == 7 && layers.Length == 6 && controls.Count == 2 &&
+                        row.IsChildOf(FindBone(animator, bone)), $"{mode}: fixed to {bone} with six layers");
+                    animator.runtimeAnimatorController = fx;
+                    animator.Rebind();
+                    animator.SetBool(HicpacthBuilder.Show, true);
+                    animator.SetBool(HicpacthBuilder.TTS, true);
+                    animator.SetInteger(HicpacthBuilder.Alive, 14);
+                    for (int i = 0; i < 6; i++) animator.Update(0.05f);
+                    var renderer = row.GetComponent<SkinnedMeshRenderer>();
+                    Check(row.gameObject.activeInHierarchy && renderer.enabled &&
+                        renderer.GetBlendShapeWeight(renderer.sharedMesh.GetBlendShapeIndex("TTS")) > 80,
+                        $"{mode}: animation still reaches the row on the bone");
+                }
+                Object.DestroyImmediate(built);
+            }
         }
 
         private static void CheckManualPlacement(GameObject prefab)
@@ -668,7 +797,7 @@ namespace Hicpacth.Dev
                     $"[{name}] expression parameter {pair.Key}: {pair.Value.type}, synced={p?.networkSynced}, saved={pair.Value.saved}, default {pair.Value.value}");
             }
             var ours = entries.Where(p => p?.name != null && expected.ContainsKey(p.name)).ToArray();
-            var bits = ours.Where(p => p.networkSynced).Sum(p => p.valueType == VRCExpressionParameters.ValueType.Bool ? 1 : 8);
+            var bits = ours.Where(p => p.networkSynced).Sum(p => p.valueType == VRCExpressionParameters.ValueType.Bool ? 1 : p.bitWidth);
             Check(bits == 21, $"[{name}] the prefab's synced parameters cost {bits} bits (5 + 8 + 8)");
             if (!hasNullEntry)
             {
@@ -823,14 +952,21 @@ namespace Hicpacth.Dev
             {
                 return;
             }
-            var translating = FindBadge(HicpacthBuilder.TranslatingPath);
-            var speaking = FindBadge(HicpacthBuilder.SpeakingPath);
-            var voiceChanger = FindBadge(HicpacthBuilder.VoiceChangerPath);
-            var tts = FindBadge(HicpacthBuilder.TTSPath);
-            if (tts == null || translating == null || speaking == null || voiceChanger == null)
+            var combined = badges.GetComponent<SkinnedMeshRenderer>();
+            float Scale(string path)
             {
-                return;
+                if (combined == null)
+                {
+                    var obj = FindBadge(path);
+                    return obj != null && obj.gameObject.activeSelf ? obj.localScale.x : 0;
+                }
+                var index = combined.sharedMesh.GetBlendShapeIndex(Path.GetFileName(path));
+                return combined.GetBlendShapeWeight(index) * 1.14f / 100f;
             }
+            bool Translating() => Scale(HicpacthBuilder.TranslatingPath) > 0;
+            bool Speaking() => Scale(HicpacthBuilder.SpeakingPath) > 0;
+            bool VoiceChanger() => Scale(HicpacthBuilder.VoiceChangerPath) > 0;
+            bool Tts() => Scale(HicpacthBuilder.TTSPath) > 0;
             animator.runtimeAnimatorController = fx;
             animator.Rebind();
             var constraint = badges.GetComponent<VRCParentConstraint>();
@@ -842,37 +978,37 @@ namespace Hicpacth.Dev
                     animator.Update(0.05f);
                 }
             }
-            string State() => $"show={badges.gameObject.activeSelf} translating={translating.gameObject.activeSelf} speaking={speaking.gameObject.activeSelf} voiceChanger={voiceChanger.gameObject.activeSelf} tts={tts.gameObject.activeSelf}";
+            string State() => $"show={badges.gameObject.activeSelf} translating={Translating()} speaking={Speaking()} voiceChanger={VoiceChanger()} tts={Tts()}";
 
             // VRChat sets each parameter to its expression parameter's default as the avatar loads.
             animator.SetBool(HicpacthBuilder.Show, true);
             animator.SetInteger(HicpacthBuilder.Place, 0);
             Step();
-            Check(badges.gameObject.activeSelf && !translating.gameObject.activeSelf && !speaking.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf,
+            Check(badges.gameObject.activeSelf && !Translating() && !Speaking() && !VoiceChanger(),
                 "FX: at first the row is shown and no badge is on (" + State() + ")");
 
             var renderers = badges.GetComponentsInChildren<Renderer>(true);
-            bool RenderersEnabled(bool live) => renderers.Length == 4 && renderers.All(r => r.enabled == live);
+            bool RenderersEnabled(bool live) => renderers.Length == (combined == null ? 4 : 1) && renderers.All(r => r.enabled == live);
             animator.SetBool(HicpacthBuilder.TTS, true);
             Step();
             Check(RenderersEnabled(false), "FX: no badges before the first heartbeat");
             animator.SetInteger(HicpacthBuilder.Alive, 17);
             Step(0.3f);
-            Check(RenderersEnabled(true) && tts.gameObject.activeInHierarchy && !speaking.gameObject.activeSelf, "FX: TTS alone on first heartbeat");
+            Check(RenderersEnabled(true) && Tts() && badges.gameObject.activeInHierarchy && !Speaking(), "FX: TTS alone on first heartbeat");
             animator.SetBool(HicpacthBuilder.TTS, false);
             animator.SetBool(HicpacthBuilder.Translating, true);
             Step();
-            Check(translating.gameObject.activeSelf && !speaking.gameObject.activeSelf && !voiceChanger.gameObject.activeSelf, "FX: Translating on shows only the translating badge (" + State() + ")");
+            Check(Translating() && !Speaking() && !VoiceChanger(), "FX: Translating on shows only the translating badge (" + State() + ")");
 
             animator.SetBool(HicpacthBuilder.Speaking, true);
             Step(0.45f);
-            Check(speaking.gameObject.activeSelf && speaking.localScale.x > 1.05f, $"FX: Speaking on shows the speaking badge and it pulses (scale {speaking.localScale.x:F3})");
+            Check(Speaking() && Scale(HicpacthBuilder.SpeakingPath) > 1.05f, $"FX: Speaking on shows the speaking badge and it pulses (scale {Scale(HicpacthBuilder.SpeakingPath):F3})");
 
             animator.SetBool(HicpacthBuilder.VoiceChanger, true);
             Step();
-            Check(voiceChanger.gameObject.activeSelf, "FX: RVC on shows the voice changer badge (" + State() + ")");
+            Check(VoiceChanger(), "FX: RVC on shows the voice changer badge (" + State() + ")");
 
-            Check(!tts.gameObject.activeSelf, "FX: Speaking does not turn on TTS");
+            Check(!Tts(), "FX: Speaking does not turn on TTS");
             animator.SetBool(HicpacthBuilder.TTS, true);
             Step(6f);
             animator.SetInteger(HicpacthBuilder.Alive, 255);
@@ -887,7 +1023,7 @@ namespace Hicpacth.Dev
             animator.SetBool(HicpacthBuilder.TTS, false);
             animator.SetBool(HicpacthBuilder.Speaking, false);
             Step();
-            Check(!speaking.gameObject.activeSelf && Mathf.Approximately(speaking.localScale.x, 1f) && translating.gameObject.activeSelf && voiceChanger.gameObject.activeSelf,
+            Check(!Speaking() && (combined != null || Mathf.Approximately(FindBadge(HicpacthBuilder.SpeakingPath).localScale.x, 1f)) && Translating() && VoiceChanger(),
                 "FX: Speaking off hides only the speaking badge and resets its scale (" + State() + ")");
 
             animator.SetBool(HicpacthBuilder.Show, false);
@@ -900,7 +1036,7 @@ namespace Hicpacth.Dev
             Check(!badges.gameObject.activeSelf, "FX: Show badges off hides the row (" + State() + ")");
             animator.SetBool(HicpacthBuilder.Show, true);
             Step();
-            Check(badges.gameObject.activeSelf && translating.gameObject.activeSelf, "FX: Show badges on shows the row again with its badges (" + State() + ")");
+            Check(badges.gameObject.activeSelf && Translating(), "FX: Show badges on shows the row again with its badges (" + State() + ")");
 
             animator.SetBool(HicpacthBuilder.TTS, true);
             if (constraint == null || constraint.Sources.Count != 3)
@@ -914,7 +1050,7 @@ namespace Hicpacth.Dev
                     animator.SetInteger(HicpacthBuilder.Place, i);
                     Step();
                     var weights = Enumerable.Range(0, 3).Select(j => constraint.Sources[j].Weight).ToArray();
-                    Check(tts.gameObject.activeInHierarchy && RenderersEnabled(true) && Enumerable.Range(0, 3).All(j => Mathf.Approximately(weights[j], i == j ? 1f : 0f)),
+                    Check(Tts() && badges.gameObject.activeInHierarchy && RenderersEnabled(true) && Enumerable.Range(0, 3).All(j => Mathf.Approximately(weights[j], i == j ? 1f : 0f)),
                         $"FX: Place {i} ({HicpacthBuilder.PlaceNames[i]}) sets the constraint's weights to {string.Join(", ", weights.Select(w => w.ToString("F0")))}");
                 }
             }
@@ -937,13 +1073,13 @@ namespace Hicpacth.Dev
             animator.SetBool(HicpacthBuilder.Translating, false);
             animator.SetBool(HicpacthBuilder.VoiceChanger, false);
             Step();
-            Check(renderers.All(r => !r.gameObject.activeSelf), "FX: all off hides every badge (" + State() + ")");
+            Check(!Tts() && !Speaking() && !VoiceChanger() && !Translating(), "FX: all off hides every badge (" + State() + ")");
             animator.runtimeAnimatorController = null;
         }
 
         // ---- Pictures ----
 
-        private static void RenderPictures(GameObject built, string prefix = "")
+        private static async Task RenderPictures(GameObject built, string prefix = "")
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
@@ -1012,7 +1148,7 @@ namespace Hicpacth.Dev
                 return (count, sum / Mathf.Max(1, count));
             }
 
-            void Shot(string file, int place, Vector3 eye, Vector3 target, bool fallback = false, bool expectBadges = true)
+            void Shot(string file, int place, Vector3 eye, Vector3 target, bool fallback = false, bool expectBadges = true, int mask = 15)
             {
                 file = prefix + file;
                 badges.SetPositionAndRotation(anchors[place].position, anchors[place].rotation);
@@ -1060,7 +1196,12 @@ namespace Hicpacth.Dev
                     var pixels = image.GetPixels32();
                     var stats = Enumerable.Range(0, badgeColors.Length).Select(i => BadgePixels(pixels, i)).ToArray();
                     var counts = stats.Select(s => s.count).ToArray();
-                    if (expectBadges)
+                    if (mask != 15)
+                    {
+                        Check(Enumerable.Range(0, 4).All(i => (mask & (1 << i)) != 0 ? counts[i] > 150 : counts[i] == 0),
+                            $"{file}: expected mask {mask}, pixels {string.Join(", ", counts)}");
+                    }
+                    else if (expectBadges)
                     {
                         Check(Enumerable.Range(1, stats.Length - 1).All(i => stats[i - 1].center < stats[i].center),
                             $"{file}: translating, speaking, voice changer and TTS appear in order from left to right");
@@ -1097,12 +1238,58 @@ namespace Hicpacth.Dev
                 }
             }
 
+            if (badges.TryGetComponent<SkinnedMeshRenderer>(out var combined))
+            {
+                Check(combined.sharedMesh.blendShapeCount == 4 && combined.sharedMesh.triangles.Length == 24 &&
+                    combined.sharedMaterials.Length == 1 && badges.GetComponentsInChildren<Renderer>(true).Length == 1 &&
+                    combined.sharedMaterial.mainTexture.width == 512, "one slot, four quads and the original 512 atlas");
+                var animator = built.GetComponent<Animator>();
+                animator.avatar = null;
+                // An edit-mode camera does not keep an offscreen renderer updated between shots.
+                combined.updateWhenOffscreen = true;
+                animator.runtimeAnimatorController = FindFx(built.GetComponent<VRCAvatarDescriptor>());
+                animator.Rebind();
+                animator.SetBool(HicpacthBuilder.Show, true);
+                animator.SetInteger(HicpacthBuilder.Alive, 1);
+                var names = new[] { HicpacthBuilder.Translating, HicpacthBuilder.Speaking, HicpacthBuilder.VoiceChanger, HicpacthBuilder.TTS };
+                async Task Advance(float seconds)
+                {
+                    for (int i = 0; i < Mathf.RoundToInt(seconds / 0.05f); i++) animator.Update(0.05f);
+                    // Camera.Render does not update skinning. Let the editor process the
+                    // changed blend shapes before sampling the actual renderer.
+                    EditorApplication.QueuePlayerLoopUpdate();
+                    await Task.Yield();
+                    await Task.Yield();
+                }
+
+                for (int mask = 0; mask < 16; mask++)
+                {
+                    for (int i = 0; i < names.Length; i++) animator.SetBool(names[i], (mask & (1 << i)) != 0);
+                    await Advance(0.3f);
+                    foreach (var fallback in new[] { false, true })
+                    {
+                        Shot($"mask-{mask}-{fallback}.png", 0, new Vector3(0, 1.49f, 1f), anchors[0].position, fallback, mask: mask);
+                    }
+                }
+                var front = anchors[0].position + Vector3.forward;
+                animator.SetBool(HicpacthBuilder.Show, false);
+                await Advance(0.15f);
+                Shot("fallback-hidden.png", 0, front, anchors[0].position, true, mask: 0);
+                animator.SetBool(HicpacthBuilder.Show, true);
+                await Advance(11f);
+                Shot("fallback-timeout.png", 0, front, anchors[0].position, true, mask: 0);
+                animator.SetInteger(HicpacthBuilder.Alive, 2);
+                await Advance(0.3f);
+                Shot("fallback-recovered.png", 0, front, anchors[0].position, true);
+            }
             Shot("01-head-front.png", 0, new Vector3(0.3f, 1.4f, 1.9f), new Vector3(0f, 1.25f, 0f));
             Shot("02-head-side.png", 0, new Vector3(1.9f, 1.45f, 0.3f), new Vector3(0f, 1.3f, 0f));
             Shot("03-head-behind.png", 0, new Vector3(-0.4f, 1.5f, -1.8f), new Vector3(0f, 1.3f, 0f));
             Shot("04-chest-front.png", 1, new Vector3(0.25f, 1.2f, 1.5f), new Vector3(0f, 1.05f, 0f));
             Shot("05-wrist-own-view.png", 2, new Vector3(-0.15f, 1.5f, 0.35f), anchors[2].position);
             Shot("06-head-front-fallback.png", 0, new Vector3(0.3f, 1.4f, 1.9f), new Vector3(0f, 1.25f, 0f), fallback: true);
+            Shot("08-chest-fallback.png", 1, anchors[1].position + Vector3.forward, anchors[1].position, fallback: true);
+            Shot("09-wrist-fallback.png", 2, anchors[2].position + Vector3.forward, anchors[2].position, fallback: true);
             Shot("07-head-side-fallback.png", 0, new Vector3(1.9f, 1.45f, 0.3f), new Vector3(0f, 1.3f, 0f), fallback: true, expectBadges: false);
             Object.DestroyImmediate(camera.gameObject);
             Object.DestroyImmediate(light.gameObject);

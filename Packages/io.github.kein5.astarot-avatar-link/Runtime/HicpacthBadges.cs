@@ -29,6 +29,14 @@ namespace Hicpacth
         [Tooltip("Build each badge as one view-aligned mesh particle. Check the resulting performance rank in the VRChat SDK.")]
         public bool useParticles;
 
+        public enum Installation { Switchable, AboveHead, Chest, LeftWrist, PhrasesOnly }
+
+        [Tooltip("Choose the position at build time, keep the position menu, or install only the phrase buttons.")]
+        public Installation installation;
+
+        [Tooltip("Use four ordinary mesh renderers instead of one skinned mesh.")]
+        public bool separateMeshes;
+
         /// <summary>The objects the build works on, set in the prefab.</summary>
         public Transform anchorHead;
         public Transform anchorChest;
