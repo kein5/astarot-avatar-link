@@ -6,24 +6,25 @@ namespace Hicpacth.Editor
     internal sealed class HicpacthBadgesEditor : UnityEditor.Editor
     {
         private const string Help =
-            "Shows ASTAROT's state as badges: translating, text to speech speaking and the voice changer. " +
-            "Turn on Settings > Experimental > \"Link with your avatar's parameters\" in ASTAROT 0.8.0 or later.\n" +
-            "ASTAROT の状態（翻訳中、読み上げ中、ボイスチェンジャー）をバッジで表示します。" +
-            "ASTAROT 0.8.0 以降の「設定」→「実験的機能」→「アバターのパラメーターと連携する」をオンにしてください。";
+            "Enable the Avatar Link node in ASTAROT 0.11.0 or later. Choose Installation before uploading.\n" +
+            "ASTAROT 0.11.0 以降で Avatar Link ノードを有効にしてください。アップロード前に Installation で表示方法を選べます。";
 
         public override void OnInspectorGUI()
         {
             EditorGUILayout.HelpBox(Help, MessageType.Info);
             serializedObject.Update();
-            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.placeAutomatically)));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.size)));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.useParticles)));
-            using (new EditorGUI.DisabledScope(true))
+            var installation = serializedObject.FindProperty(nameof(HicpacthBadges.installation));
+            EditorGUILayout.PropertyField(installation);
+            if (installation.enumValueIndex != (int)HicpacthBadges.Installation.PhrasesOnly)
             {
-                EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.anchorHead)));
-                EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.anchorChest)));
-                EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.anchorWrist)));
-                EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.badges)));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.placeAutomatically)));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.size)));
+                var particles = serializedObject.FindProperty(nameof(HicpacthBadges.useParticles));
+                EditorGUILayout.PropertyField(particles);
+                if (!particles.boolValue)
+                {
+                    EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(HicpacthBadges.separateMeshes)));
+                }
             }
             serializedObject.ApplyModifiedProperties();
         }

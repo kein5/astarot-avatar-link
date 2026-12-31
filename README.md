@@ -32,7 +32,7 @@ The prefab adds an **ASTAROT** submenu to your avatar's menu.
 - **Show badges** shows or hides the entire row. It's on by default.
 - **Badge position** lets you choose **Above head** (the default), **Chest** or **Left wrist**.
 
-Both settings are saved with your avatar.
+Both settings are saved with your avatar. Fixed positions omit **Badge position**. **Phrases Only** omits both settings.
 
 Open **ASTAROT → Phrases** and choose one of four pages of eight buttons. Press 1–32 to send the corresponding phrase. Release to return to 0 (no selection) and press again to repeat. Edit the text in ASTAROT without rebuilding the avatar.
 
@@ -46,7 +46,7 @@ Open **ASTAROT → Phrases** and choose one of four pages of eight buttons. Pres
 | [Modular Avatar](https://modular-avatar.nadena.dev/) | `>=1.18.7 <2.0.0-a` |
 | NDMF | `>=1.14.8 <2.0.0-a` |
 | ASTAROT | 0.11.0 or later, on the same PC as VRChat |
-| Synced parameters | 21 bits (up from 12, +8 for Alive and +1 for TTS). Phrase is local only. |
+| Synced parameters | 21 bits with position switching, 13 with a fixed position, 0 for phrases only. |
 
 ## Install
 
@@ -69,9 +69,9 @@ Open **ASTAROT → Phrases** and choose one of four pages of eight buttons. Pres
 ### Add the prefab and upload
 
 1. In the Hierarchy, right-click your avatar or any of its children and choose **ASTAROT Avatar Link → Add to Avatar**. Unity selects the new prefab instance under the avatar's root. You can also drag **ASTAROT Avatar Link.prefab** from `Packages/ASTAROT Avatar Link/Runtime` onto the avatar's root.
-2. Adjust the badge position if needed, then upload your avatar as usual.
+2. Choose **Installation** on the prefab as described below, then upload your avatar as usual.
 
-You can leave your existing menu, parameters and animator controller as they are. At build time, Modular Avatar adds the parameters, menu and animator layers and moves the anchors onto the bones.
+You can leave your existing menu, parameters and animator controller as they are. Modular Avatar merges the selected features at build time.
 
 ### Badge position and rendering
 
@@ -79,7 +79,9 @@ Select the prefab's root to find these settings on the **ASTAROT Avatar Link Bad
 
 - **Place automatically** is on by default. At build time, the prefab uses the avatar's bones and view position to place the badges above the head, in front of the upper chest and above the left wrist. The badges scale with the avatar's height.
 - **Size** multiplies the badge size by the value you set.
-- **Use Particles** is off by default. Turn it on to replace the four mesh renderers at build time with four particle systems, each holding one stationary mesh particle. Both modes use four material slots. Check the performance rank in the VRChat SDK before uploading. The extra particle systems can lower the rank, and viewers who block particles may see no badges.
+- **Installation** defaults to **Switchable**. Choose **Above Head**, **Chest** or **Left Wrist** to fix the position at build time. This removes the position menu, Place parameter, its FX layer and the constraint. **Phrases Only** keeps the 32 local buttons and omits all badges and their FX.
+- By default one skinned mesh uses one material slot. **Separate Meshes** uses four regular meshes and four slots if you need to avoid another skinned mesh.
+- **Use Particles** overrides the mesh choice. Each of the four systems holds one stationary mesh particle and uses one slot. Viewers who block particles may see no badges. Check the performance rank in the VRChat SDK before uploading.
 
 To place the badges by hand, turn off **Place automatically** and put your avatar in its usual pose. Under `Anchors`, move each object to where you want the center of the row to appear. `Above head anchor` follows the head, `Chest anchor` follows the torso and `Left wrist anchor` follows the left lower arm.
 
@@ -98,6 +100,8 @@ Open the Action Menu → Options → OSC and turn on OSC. VRChat keeps a separat
 
 ## Parameters
 
+The table shows **Switchable**. Fixed positions omit Place. **Phrases Only** uses only Phrase.
+
 | Name | Type | Set by | Synced | Saved | At first |
 | --- | --- | --- | --- | --- | --- |
 | `ASTAROT/Translating` | Bool | ASTAROT | Yes | No | off |
@@ -113,9 +117,9 @@ The badges stay hidden until `Alive` changes. If its value stays the same for ab
 
 ## How it works
 
-- **The badges.** Four quads share one material and one texture. The FX layers use each badge's parameter to activate or deactivate its object. The heartbeat layer controls all four renderers together. By default the shader turns the row toward each viewer. With a fallback shader the meshes face the avatar's front. In particle mode Unity aligns the row to the view even with a fallback shader.
-- **The places.** Modular Avatar's Bone Proxy moves each of the three anchors onto its bone. A VRChat parent constraint makes the row follow one anchor at a time. The **Badge position** parameter sets the constraint's weights.
-- **What it adds to the avatar.** Four mesh renderers or four particle systems, one shared material, one constraint, seven FX layers and 21 bits of synced parameters.
+- **The badges.** Four quads share one material and one texture. Four blend shapes control visibility and the Speaking pulse even with a fallback shader. The heartbeat layer hides the entire row when updates stop. By default the shader turns the row toward each viewer. With a fallback shader the meshes face the avatar's front. In particle mode Unity aligns the row to the view even with a fallback shader.
+- **The places.** In Switchable mode, Modular Avatar's Bone Proxy moves each of the three anchors onto its bone. A VRChat parent constraint makes the row follow one anchor at a time. The **Badge position** parameter sets the constraint's weights.
+- **What it adds to the avatar.** The default installation adds one skinned mesh, one material slot, one constraint, seven FX layers and 21 synced bits.
 
 ## Status
 
@@ -177,9 +181,11 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 - **Show badges** で列全体の表示と非表示を切り替えます。最初はオンです。
 - **Badge position** で表示する場所を選びます。最初は **Above head**（頭の上）で、**Chest**（胸）や **Left wrist**（左の手首）に変更できます。
 
-どちらの設定もアバターに保存されます。
+どちらの設定もアバターに保存されます。位置を固定すると **Badge position** は表示されません。**Phrases Only** では両方とも表示されません。
 
-**ASTAROT → Phrases** からページを選び、1～32の番号を押すと定型文を送れます。1ページ8件、全4ページです。ボタンを離すと0（未選択）に戻り、同じ番号を続けて押せます。文面はASTAROT側で変更でき、アバターの再アップロードは不要です。
+**ASTAROT → Phrases** からページを選び、1～32の番号を押すと定型文を送れます。1ページ8件、全4ページです。
+
+ボタンを離すと0（未選択）に戻り、同じ番号を続けて押せます。文面はASTAROT側で変更でき、アバターの再アップロードは不要です。
 
 ## 必要なもの
 
@@ -191,7 +197,7 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 | [Modular Avatar](https://modular-avatar.nadena.dev/) | `>=1.18.7 <2.0.0-a` |
 | NDMF | `>=1.14.8 <2.0.0-a` |
 | ASTAROT | 0.11.0以降。VRChatと同じPCで使います。 |
-| 同期パラメーター | 21ビット（従来の12ビットにAliveが8、TTSが1増加。Phraseはローカル専用） |
+| 同期パラメーター | 位置切替ありは21ビット。固定位置は13ビット。定型文のみは0ビット。 |
 
 ## 導入
 
@@ -208,15 +214,20 @@ VRChat is a trademark of VRChat Inc. This project is not affiliated with VRChat 
 ### 手動で導入する
 
 1. 上の表で指定したバージョンのSDK、Modular Avatar、NDMFをインストールします。
-2. [Releases](https://github.com/kein5/astarot-avatar-link/releases)から `io.github.kein5.astarot-avatar-link-<version>.zip` をダウンロードします。
+
+2. [Releases](https://github.com/kein5/astarot-avatar-link/releases)から次のファイルをダウンロードします。
+
+   `io.github.kein5.astarot-avatar-link-<version>.zip`
+
 3. ダウンロードしたファイルをプロジェクトの`Packages/io.github.kein5.astarot-avatar-link/`に展開します。フォルダーの直下に`package.json`があることを確認します。
 
 ### Prefabを配置してアップロードする
 
-1. Projectウィンドウで`Packages/ASTAROT Avatar Link/Runtime`を開きます。**ASTAROT Avatar Link.prefab** をアバターのルートにドラッグし、ルートの子として配置します。
-2. 必要に応じて位置を調整してから、いつもどおりアバターをアップロードします。
+1. Hierarchyでアバターを右クリックして **ASTAROT Avatar Link → Add to Avatar** を選びます。ドラッグで追加する場合はProjectウィンドウで`Packages/ASTAROT Avatar Link/Runtime`を開きます。**ASTAROT Avatar Link.prefab** をアバターのルートにドラッグし、ルートの子として配置します。
 
-既存のメニューやパラメーター、アニメーターコントローラーを直接編集する必要はありません。ビルド時にModular Avatarがパラメーターとメニュー、アニメーターのレイヤーを追加します。アンカーもこのときにボーンへ移します。
+2. 下の **Installation** で使う機能を選んでからアバターをアップロードします。
+
+既存のメニューやパラメーター、アニメーターコントローラーを直接編集する必要はありません。ビルド時にModular Avatarが選んだ機能をアバターに組み込みます。
 
 ### バッジの場所と表示方式
 
@@ -224,9 +235,20 @@ Prefabのルートで **ASTAROT Avatar Link Badges** コンポーネントを選
 
 - **Place automatically**（最初はオン）で自動配置を切り替えます。オンにすると、ビルド時にボーンとビューポジションをもとにバッジの位置を決めます。配置先は頭の上、胸の上部の手前、左の手首の上です。大きさはアバターの身長に合わせて調整します。
 - **Size** でバッジの大きさに掛ける倍率を指定します。
-- **Use Particles**（初期設定はオフ）をオンにすると、ビルド時に4つのメッシュレンダラーを4つのパーティクルシステムに置き換えます。各システムは静止した粒子を1つ表示します。
 
-どちらの方式もマテリアルスロットを4つ使います。パーティクルシステムが増えるとランクが下がる場合があるので、アップロード前にVRChat SDKで確認してください。パーティクルを非表示にしている人にはバッジが見えないことがあります。
+**Installation** で導入時に使う機能を選びます。
+
+| 選択肢 | 使える機能 |
+| --- | --- |
+| Switchable（初期設定） | メニューで表示位置を切り替えられます。 |
+| Above Head / Chest / Left Wrist | 頭上・胸・左手首のいずれかに固定します。位置メニューと Place パラメーターを省きます。 |
+| Phrases Only | 定型文32件だけを残します。バッジや専用のFXレイヤーは追加しません。 |
+
+標準ではスキンメッシュ1個とマテリアルスロット1枠を使います。スキンメッシュを増やしたくない場合は **Separate Meshes** で従来の通常メッシュ4個と4枠に戻せます。
+
+**Use Particles** をオンにするとメッシュの設定より優先されます。4つのパーティクルシステムで各1粒を表示し、計4枠を使います。パーティクルを非表示にしている人にはバッジが見えないことがあります。
+
+アップロード前にVRChat SDKでランクを確認してください。
 
 手動で配置するには、**Place automatically** をオフにしてアバターをいつもの姿勢にします。次に`Anchors`の下にある各オブジェクトをバッジの列の中心にしたい場所へ移動します。
 
@@ -237,8 +259,11 @@ Prefabのルートで **ASTAROT Avatar Link Badges** コンポーネントを選
 ## ASTAROTの設定
 
 1. ASTAROTのワークフローに **Avatar Link** ノードを追加し、有効にします。
+
 2. 定型文を使う場合は、ワークフローで番号ごとに文面を設定し、定型文の利用に関する確認画面で同意します。
+
 3. 下表のパラメーター名を使ってください。約2秒ごとに`ASTAROT/Alive`の値を変える対応版が必要です。この信号がないとバッジは表示されません。
+
 4. ASTAROTはOSCの送信先にパラメーターの値を送ります。同じPCでVRChatを使う場合は、ASTAROTの既定の送信先（`127.0.0.1`のポート`9000`）を使います。
 
 ### VRChatでOSCを有効にする
@@ -248,6 +273,8 @@ Action Menu → Options → OSCを開いてOSCをオンにします。VRChatは�
 このPrefabを入れたアバターを初めてアップロードしたら、同じメニューで **Reset Config** を選びます。これでVRChatが新しいパラメーターを読み込みます。
 
 ## パラメーター
+
+表は **Switchable** の構成です。固定位置では Place を省きます。**Phrases Only** では Phrase だけを使います。
 
 | 名前 | 型 | 値を決めるもの | 同期 | 保存 | 最初 |
 | --- | --- | --- | --- | --- | --- |
@@ -264,11 +291,11 @@ Action Menu → Options → OSCを開いてOSCをオンにします。VRChatは�
 
 ## しくみ
 
-- **バッジ**　板ポリゴン4枚でマテリアルとテクスチャを1つずつ共有します。FXレイヤーが各バッジの表示を切り替え、`Alive`の変化が止まると4つとも隠します。
+- **バッジ**　板ポリゴン4枚でマテリアルとテクスチャを1つずつ共有します。標準では4つのBlendShapeで個別に表示を切り替えます。`Alive`の変化が止まると4つとも隠します。
 
   通常はシェーダーがバッジの列を各ユーザーのほうに向けます。代替シェーダーではメッシュ版はアバターの正面を向きます。パーティクル版はUnityが向きを調整するので、代替シェーダーでも見る人のほうを向きます。
-- **場所**　Modular AvatarのBone Proxyが3つのアンカーをそれぞれのボーンに移します。バッジの列はVRChatのParent Constraintでアンカーの1つに付いて動きます。コンストレイントの重みは **Badge position** のパラメーターで決まります。
-- **アバターに足すもの**　どちらの方式でもコンストレイントを1つ、FXレイヤーを7つ追加します。同期パラメーターは21ビット使います。
+- **場所**　位置切替ありではModular AvatarのBone Proxyが3つのアンカーをそれぞれのボーンに移します。バッジの列はVRChatのParent Constraintでアンカーの1つに付いて動きます。コンストレイントの重みは **Badge position** のパラメーターで決まります。
+- **アバターに足すもの**　位置切替ありではコンストレイント1つとFXレイヤー7つを追加します。位置を固定するとコンストレイントはなくなり、FXは6層になります。
 
 ## 状態
 
@@ -288,6 +315,8 @@ Action Menu → Options → OSCを開いてOSCをオンにします。VRChatは�
 
 ## ライセンス
 
-このプロジェクトのライセンスはMITです。詳しくは[LICENSE](LICENSE)をご覧ください。メニューにはASTAROT（MIT）のアイコンを使っています。翻訳バッジの「文」と「A」はNoto Sans CJK JP（SIL Open Font License 1.1）で描いた画像です。フォントファイルは含みません。
+このプロジェクトのライセンスはMITです。詳しくは[LICENSE](LICENSE)をご覧ください。
+
+メニューにはASTAROT（MIT）のアイコンを使っています。翻訳バッジの「文」と「A」はNoto Sans CJK JP（SIL Open Font License 1.1）で描いた画像です。フォントファイルは含みません。
 
 VRChatはVRChat Inc.の商標です。このプロジェクトはVRChat Inc.と関係がありません。

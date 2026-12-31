@@ -23,11 +23,7 @@ namespace Hicpacth.Editor
                 {
                     foreach (var badges in context.AvatarRootObject.GetComponentsInChildren<HicpacthBadges>(true))
                     {
-                        BadgePlacement.Apply(context.AvatarRootTransform, badges);
-                        if (badges.useParticles)
-                        {
-                            ParticleBadges.Apply(badges);
-                        }
+                        BadgeInstallation.Apply(context.AvatarRootTransform, badges);
                         Object.DestroyImmediate(badges);
                     }
                 });
