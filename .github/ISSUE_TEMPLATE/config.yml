@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability / 脆弱性の報告
+    url: https://github.com/kein5/astarot-avatar-link/security/advisories/new
+    about: Report privately. Do not open a public issue. / 公開の Issue は作らずに非公開で報告してください。

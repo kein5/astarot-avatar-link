@@ -1,0 +1,89 @@
+name: Bug report / 不具合の報告
+description: Something in Avatar Link does not work as expected. / Avatar Link が期待どおりに動かない。
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Japanese. 英語でも日本語でも構いません。
+        Report vulnerabilities through [private vulnerability reporting](https://github.com/kein5/astarot-avatar-link/security/advisories/new). Do not post details here.
+        脆弱性の詳細はここに書かずに[非公開で報告してください](https://github.com/kein5/astarot-avatar-link/security/advisories/new)。
+  - type: input
+    id: version
+    attributes:
+      label: Avatar Link version / 版
+      placeholder: "0.11.0"
+    validations:
+      required: true
+  - type: input
+    id: unity-version
+    attributes:
+      label: Unity version / Unity の版
+      placeholder: "2022.3.22f1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system / OS
+      options:
+        - Windows 11
+        - Windows 10
+        - Other / その他
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected feature / 対象の機能
+      multiple: true
+      options:
+        - Unity editor tools / Unityエディタの道具
+        - Prefab and ExMenu / プレハブ・ExMenu
+        - ASTAROT link (OSC) / ASTAROT連携
+        - Documentation / 文書
+        - Other / その他
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened and what did you expect? / 起きたことと期待した動作
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 再現手順
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment details / 環境の詳細
+      description: |
+        Include relevant details such as your OS build, VRChat SDK, Modular Avatar and ASTAROT versions, headset or VR runtime.
+        OS のビルド番号や VRChat SDK・Modular Avatar・ASTAROT の版などをお書きください。関係する場合はヘッドセットや VR ランタイムもお知らせください。
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output / ログ
+      description: |
+        Paste relevant logs, such as Unity Console output. Remove personal information first.
+        Unity のコンソール出力など関係するログがあれば、個人情報を取り除いてから貼り付けてください。
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / 確認
+      options:
+        - label: I searched existing issues. / 既存の Issue を検索しました。
+          required: true
